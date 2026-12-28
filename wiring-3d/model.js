@@ -41,46 +41,50 @@ function plate(g, w, d, bg, fg, lines, x, y, z) {
 }
 const cap = (g, x, z, r, h, y0) => { add(g, cyl(r, h), '#3a3230', x, y0 + h / 2, z); add(g, cyl(r * .98, .06), METAL, x, y0 + h + .03, z); };
 
-/* ---------- ESP32 ---------- */
-{ const g = part('esp', 0, -9), n = 15, z0 = -5.04, s = .72;
+/* ---------- ESP32: USB towards the robot's front, chip side up, so 3V3 is on the left and VIN on the right ---------- */
+{ const g = part('esp', -.8, -10.5), r = new T.Group(), n = 15, z0 = 5.04, s = .72; r.rotation.y = Math.PI; g.add(r);
   board(g, 7, 12.6, '#14171b', c => {
-    ESP_LEFT.forEach((t, i) => c.txt(t, -2.35, z0 + i * s, .44, '#fff', 0, 'left'));
-    ESP_RIGHT.forEach((t, i) => c.txt(t, 2.35, z0 + i * s, .44, '#fff', 0, 'right'));
+    ESP_LEFT.forEach((t, i) => c.txt(t, 2.35, z0 - i * s, .44, '#fff', 0, 'right'));
+    ESP_RIGHT.forEach((t, i) => c.txt(t, -2.35, z0 - i * s, .44, '#fff', 0, 'left'));
     [[-3,-5.9],[3,-5.9],[-3,5.9],[3,5.9]].forEach(p => c.hole(...p));
-    c.txt('ESP32', 0, 1.6, .5); c.txt('DEVKIT V1', 0, 2.15, .32, '#aeb6c0');
-    c.txt('EN', -.75, 4.4, .24, '#aeb6c0'); c.txt('BOOT', .7, 4.4, .24, '#aeb6c0');
+    c.txt('ESP32', 0, -1.9, .5); c.txt('DEVKIT V1', 0, -1.4, .32, '#aeb6c0');
+    c.txt('EN', .75, -4.35, .24, '#aeb6c0'); c.txt('BOOT', -.7, -4.35, .24, '#aeb6c0');
   }, 1.1);
   legs(g, 3, 5.9, .55);
-  add(g, box(2.5, .1, 3.9), '#20252b', 0, 1.3, -3.3); add(g, box(2.4, .45, 2.7), METAL, 0, 1.5, -2.7);
-  add(g, box(2.2, .06, .8), GOLD, 0, 1.32, -4.8);
-  add(g, box(1, .2, 1), '#111', 0, 1.35, .5); add(g, box(.8, .4, .6), '#111', -.1, 1.4, 3.1);
-  for (const a of [-1.15, 1.15]) { add(g, box(.7, .3, .7), METAL, a, 1.4, 5); add(g, cyl(.18, .2), '#111', a, 1.62, 5); }
-  add(g, box(1.6, .6, 1.2), METAL, 0, 1.5, 6); 
-  g.userData.led = add(g, box(.3, .14, .2), new T.MeshStandardMaterial({color:'#3a6fae', emissive:'#2a7bff', emissiveIntensity:0}), 1.3, 1.32, 1);
-  const row = (list, x, sx) => { const st = new T.InstancedMesh(box(.2, .7, .2), mat(...GOLD), n), m = new T.Matrix4();
-    list.forEach((t, i) => { const z = z0 + i * s; st.setMatrixAt(i, m.makeTranslation(x, 1.5, z)); pin(g, 'esp', t === 'GND' ? (sx < 0 ? 'GND1' : 'GND2') : t, x, 1.5, z); }); g.add(st); };
-  row(ESP_LEFT, -2.95, -1); row(ESP_RIGHT, 2.95, 1);
-  pin(g, 'esp', 'USB', 0, 1.5, 6.6, [0,0,1], 'usbm'); }
+  add(r, box(2.5, .1, 3.9), '#20252b', 0, 1.3, -3.3); add(r, box(2.4, .45, 2.7), METAL, 0, 1.5, -2.7);
+  add(r, box(2.2, .06, .8), GOLD, 0, 1.32, -4.8);
+  add(r, box(1, .2, 1), '#111', 0, 1.35, .5); add(r, box(.8, .4, .6), '#111', -.1, 1.4, 3.1);
+  for (const a of [-1.15, 1.15]) { add(r, box(.7, .3, .7), METAL, a, 1.4, 5); add(r, cyl(.18, .2), '#111', a, 1.62, 5); }
+  add(r, box(1.6, .6, 1.2), METAL, 0, 1.5, 6);
+  g.userData.led = add(r, box(.3, .14, .2), new T.MeshStandardMaterial({color:'#3a6fae', emissive:'#2a7bff', emissiveIntensity:0}), 1.3, 1.32, 1);
+  const row = (list, x) => { const st = new T.InstancedMesh(box(.2, .7, .2), mat(...GOLD), n), m = new T.Matrix4();
+    list.forEach((t, i) => { const z = z0 - i * s; st.setMatrixAt(i, m.makeTranslation(x, 1.5, z)); pin(g, 'esp', t === 'GND' ? (list === ESP_LEFT ? 'GND1' : 'GND2') : t, x, 1.5, z); }); g.add(st); };
+  row(ESP_LEFT, 2.95); row(ESP_RIGHT, -2.95);
+  pin(g, 'esp', 'USB', 0, 1.5, -6.6, [0,0,-1], 'usbm'); }
 
-/* ---------- Breadboard ---------- */
-const BB = {x:-2, z:8, col: c => -2 + (c - 32) * .5};
-{ const g = part('bb', BB.x, BB.z), rows = {}, L = 'abcdefghij';
-  [...L].forEach((l, i) => rows[l] = i < 5 ? -2.75 + i * .5 : .75 + (i - 5) * .5);
-  Object.assign(rows, {r1n:-4.6, r1p:-4.05, r2n:4.05, r2p:4.6});
-  const railCol = i => 2 + i + Math.floor((i - 1) / 5) + (i > 25 ? 2 : 0);
-  board(g, 33, 11, '#f6f4ee', c => {
+/* ---------- Breadboard: drawn after the photo of the user's own board, held upright ----------
+   63 rows. Left half J..F, numbers fall from 60; right half E..A, numbers rise from 0. + is the outer line on the left
+   edge and the inner line on the right edge. Edge lines: 10 groups of 5 holes, broken in the middle. */
+const BB = {x:-.8, z:13.5};
+{ const g = part('bb', BB.x, BB.z), cols = {}, top = 'jihgfedcba';
+  [...top].forEach((l, i) => cols[l] = i < 5 ? -2.75 + i * .5 : .75 + (i - 5) * .5);
+  Object.assign(cols, {r1p:-4.75, r1n:-4.25, r2p:4.25, r2n:4.75});
+  const RED = '#d9483b', BLU = '#2f8fc4', at = k => (k - 31) * .5, rail = i => 1 + i + Math.floor((i - 1) / 5), num = (l, n) => 'fghij'.includes(l) ? 61 - n : n + 1;
+  board(g, 11, 33, '#f3efdf', c => {
     const dot = (x, y) => c.r(x - .1, y - .1, .2, .2, '#3b3b3b');
-    for (const [r, col] of [['r1n','#2a6fd0'],['r1p','#d3222a'],['r2n','#2a6fd0'],['r2p','#d3222a']]) {
-      const y = rows[r] + (r[2] === 'n' ? -.37 : .37);
-      c.r(-16, y - .035, 15.3, .07, col); c.r(.8, y - .035, 15, .07, col);
-      for (let i = 1; i <= 50; i++) dot((railCol(i) - 32) * .5, rows[r]);
-      for (const x of [-16.25, 16.2]) c.txt(r[2] === 'p' ? '+' : '−', x, rows[r], .6, col);
+    for (const [r, col, lx] of [['r1p',RED,-5.2],['r1n',BLU,-3.78],['r2p',RED,3.78],['r2n',BLU,5.2]]) {
+      c.r(lx - .035, -15.6, .07, 15.1, col); c.r(lx - .035, .5, .07, 15.1, col);
+      for (let i = 1; i <= 50; i++) dot(cols[r], at(rail(i)));
+      for (const y of [-16.05, 16.05]) c.txt(r[2] === 'p' ? '+' : '−', cols[r], y, .7, col);
     }
-    for (let k = 1; k <= 63; k++) { const x = (k - 32) * .5; for (const l of L) dot(x, rows[l]); if (k % 5 === 0 || k === 1) { c.txt(k, x, -3.32, .36, '#666'); c.txt(k, x, 3.32, .36, '#666'); } }
-    c.r(-16.5, -.2, 33, .4, '#dedbd2');
+    for (let k = 0; k < 63; k++) for (const l of top) dot(cols[l], at(k));
+    for (let n = 0; n <= 60; n += 5) { c.txt(n, -3.32, at(61 - n), .46, '#555', -Math.PI / 2); c.txt(n, 3.32, at(n + 1), .46, '#555', Math.PI / 2); }
+    [...top].forEach((l, i) => { c.txt(l.toUpperCase(), cols[l], -16.1, .4, '#777', Math.PI); c.txt('ABCDEFGHIJ'[i], cols[l], 16.1, .4, '#777'); });
+    c.r(-3.62, -16.5, .03, 33, '#d3cdb8'); c.r(3.6, -16.5, .03, 33, '#d3cdb8'); c.r(-.25, -16.5, .5, 33, '#d8d2bd');
   }, .75, 1.5);
-  g.userData.hole = (r, n) => new T.Vector3(((r.length > 1 ? railCol(+n) : +n) - 32) * .5 + BB.x, 1.8, rows[r] + BB.z);
-  plate(g, 4.4, 1.3, '#ef8a17', '#fff', ['3.3 V'], 11, 1.54, -2); plate(g, 4.4, 1.3, '#d3222a', '#fff', ['5 V'], 11, 1.54, 1.9);
+  BB.xy = (r, n) => [cols[r], at(r.length > 1 ? rail(+n) : num(r, +n))]; BB.cols = cols; BB.rows = {at, rail};
+  g.userData.hole = (r, n) => new T.Vector3(cols[r] + BB.x, 1.8, at(r.length > 1 ? rail(+n) : num(r, +n)) + BB.z);
+  plate(g, 3.2, 1.2, '#ef8a17', '#fff', ['3.3 V'], -3.7, 1.54, 14.2); plate(g, 3.2, 1.2, '#d3222a', '#fff', ['5 V'], 3.7, 1.54, 14.2);
 }
 function hole(ref) { const [, r, n] = ref.split(':').length === 3 ? ref.split(':') : [0, ref.slice(3, 4), ref.slice(4)];
   return PIN[ref] ||= {p: NODE.bb.userData.hole(r, n), d: new T.Vector3(0, 1, 0), end: 'dupont'}; }
@@ -90,7 +94,7 @@ const header = (g, id, names, x0, step, y, z, dz) => { add(g, box(names.length *
   names.forEach((n, i) => { add(g, box(.14, .14, 1.3), GOLD, x0 + i * step, y + .1, z + dz * .75); pin(g, id, n, x0 + i * step, y + .1, z + dz * .8, [0,0,dz]); }); };
 const smd = (g, y, list) => list.forEach(([x, z]) => add(g, box(.5, .16, .3), '#1a1a1a', x, y, z));
 
-[['crash1', -9], ['crash2', 9]].forEach(([id, x]) => { const g = part(id, x, -34);
+[['crash1', -13.5], ['crash2', -6]].forEach(([id, x]) => { const g = part(id, x, -34);
   board(g, 5.6, 5.4, '#16181b', c => { ['GND','VCC','OUT'].forEach((t, i) => c.txt(t, (i - 1) * .95, 2, .36)); c.txt('Crash Sensor', 0, .9, .5); c.hole(-2.2, 1.9); c.hole(2.2, 1.9); });
   add(g, box(3.6, 1.1, 1.5), '#222427', -.1, 1.2, -1.6); add(g, box(3.8, .1, .5), METAL, .1, 1.1, -2.85, 0, .14); add(g, cyl(.32, .8), METAL, 1.9, 1.1, -3.1);
   smd(g, .72, [[-1.5,0],[1.4,0]]); header(g, id, ['GND','VCC','OUT'], -.95, .95, .7, 2.6, 1); });
@@ -109,7 +113,7 @@ const smd = (g, y, list) => list.forEach(([x, z]) => add(g, box(.5, .16, .3), '#
   board(g, 6.4, 5, '#1f55b0', c => { n.forEach((t, i) => c.txt(t, (i - 3.5) * .76, 1.45, .36, '#fff', -Math.PI / 2.6)); c.hole(-2.7, -1.9); c.hole(2.7, -1.9); c.txt('MPU-6050 ?', 0, -1.9, .42, '#cfe0ff'); });
   add(g, box(1.1, .25, 1.1), '#111', 0, .76, -.6); smd(g, .72, [[-1.8,-.4],[1.8,-.4],[1.8,-1]]); header(g, 'gyro', n, -3.5 * .76, .76, .7, 2.4, 1); }
 
-[['sonarL', -20], ['sonarF', 0], ['sonarR', 20]].forEach(([id, x]) => { const g = part(id, x, -24), n = ['Vcc','Trig','Echo','Gnd'];
+[['sonarL', -20], ['sonarF', 0], ['sonarR', 20]].forEach(([id, x]) => { const g = part(id, x, -26.5), n = ['Vcc','Trig','Echo','Gnd'];
   board(g, 10, 4.6, '#1b5c9e', c => { n.forEach((t, i) => c.txt(t, (i - 1.5) * .85, 1.15, .4, '#fff', -Math.PI / 2)); c.txt('HC-SR04', 0, -.75, .5); [[-4.7,-2],[4.7,-2],[-4.7,2],[4.7,2]].forEach(p => c.hole(...p, .2)); });
   for (const a of [-3.1, 3.1]) { add(g, cyl(1.75, 1.9), METAL, a, 1.55, -.2); add(g, cyl(1.5, .1), ['#4a4d52', .9, .2], a, 2.48, -.2); add(g, cyl(.8, .12), ['#75797f', .8, .3], a, 2.5, -.2);
     const r = add(g, new T.TorusGeometry(1.62, .13, 8, 36), METAL, a, 2.5, -.2, Math.PI / 2); }
@@ -157,7 +161,7 @@ const smd = (g, y, list) => list.forEach(([x, z]) => add(g, box(.5, .16, .3), '#
   plate(g, 5, .8, '#fff', '#111', ['COM   NO   NC'], 0, .06, 1.5); }
 
 /* ---------- motors ---------- */
-{ const g = part('l298', 0, 24);
+{ const g = part('l298', 12.6, 10);
   board(g, 8.6, 8.6, '#c4161c', c => {
     ['ENA','IN1','IN2','IN3','IN4','ENB'].forEach((t, i) => c.txt(t, -2.6, 1 + i * .58, .4, '#fff', 0, 'left'));
     [[-3.9,-3.9],[3.9,-3.9],[-3.9,3.9],[3.9,3.9]].forEach(p => c.hole(...p, .25)); });

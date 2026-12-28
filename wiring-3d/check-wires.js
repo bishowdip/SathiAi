@@ -8,7 +8,7 @@ const arr=n=>cfg.match(new RegExp(n+'\\[\\d\\] = \\{([^}]*)'))[1].split(',').map
 const pin=n=>n==16?'RX2':n==17?'TX2':'D'+n;
 // nets: union-find over wires (not resistors), breadboard columns and rails
 const P={};const f=x=>P[x]===undefined?(P[x]=x):P[x]===x?x:(P[x]=f(P[x]));const u=(a,b)=>P[f(a)]=f(b);
-const node=x=>{if(!x.startsWith('bb:'))return x;let m=x.match(/^bb:(r\d[pn]):(\d+)$/);if(m)return m[1];m=x.match(/^bb:([a-j])(\d+)$/);return ('abcde'.includes(m[1])?'U':'L')+m[2]};
+const node=x=>{if(!x.startsWith('bb:'))return x;let m=x.match(/^bb:(r\d[pn]):(\d+)$/);if(m)return m[1]+(+m[2]>25?'low':'');m=x.match(/^bb:([a-j])(\d+)$/);return ('abcde'.includes(m[1])?'U':'L')+m[2]};
 const res=[];const inUse=W.filter(w=>!w.test||w.id=='usb-laptop'); 
 for(const w of W){ if(w.k[0]=='r'&&/^r\d+k$/.test(w.k)){res.push([node(w.a),node(w.b),w.k]);continue}
   if(w.t=='usb'||w.t=='data'||w.t=='cable'||w.t=='meter'||/PLUG|\.12V$/.test(w.a+w.b)&&w.k=='cable')continue; u(node(w.a),node(w.b));}

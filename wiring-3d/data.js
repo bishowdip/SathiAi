@@ -3,7 +3,9 @@
 
    Wire: [step, from, to, kind of voltage, colour, look, why, extra]
    from/to: "part.PIN", or a breadboard hole "bb:row:number"
-     r1p r1n = side 1 plus/minus (3.3 V), r2p r2n = side 2 plus/minus (5 V), a..j + column = short lines
+     r1p r1n = left edge plus/minus (3.3 V), r2p r2n = right edge plus/minus (5 V), counted from the top;
+     1-25 are above the break in the printed lines, 26-50 below it
+     f..j + number = left half (printed 60 at the top), a..e + number = right half (printed 0 at the top)
    extra.test: the wire is seen only on the test page of these steps (USB and adapter are unplugged while wiring)
    extra.plan: not finished wiring, a part is still missing */
 const ESP_LEFT = ['EN','VP','VN','D34','D35','D32','D33','D25','D26','D27','D14','D12','D13','GND','VIN'];
@@ -30,42 +32,43 @@ const W = [];
 const w = (s,a,b,t,c,k,why,x={}) => W.push({s,a,b,t,c:C[c]||c,k,why,...x});
 
 /* 1 */
-w(1,'laptop.USB','esp.USB','usb','wht','cable','यही cable ले प्रोग्राम पठाउँछ र ESP32 लाई बिजुली दिन्छ।',{id:'usb-laptop',test:[2,3,4,5,6,8,9],till:9,via:[[17.4,12],[16.6,4.5],[8,1.6]]});
+w(1,'laptop.USB','esp.USB','usb','wht','cable','यही cable ले प्रोग्राम पठाउँछ र ESP32 लाई बिजुली दिन्छ।',{id:'usb-laptop',test:[2,3,4,5,6,8,9],till:9,via:[[18.3,13],[18.3,-13],[11,-20.6],[3,-21.4]]});
 /* 2 */
-w(2,'esp.3V3','bb:r1p:24','3v3','or','jump','छेउ 1 को + लाइनभरि 3.3 V पुर्‍याउँछ।');
-w(2,'esp.GND2','bb:r1n:24','gnd','blk','jump','छेउ 1 को − लाइनलाई GND बनाउँछ।');
-w(2,'esp.VIN','bb:r2p:21','5v','red','jump','छेउ 2 को + लाइनभरि 5 V पुर्‍याउँछ। USB लगाउँदा मात्र 5 V आउँछ।');
-w(2,'esp.GND1','bb:r2n:20','gnd','blk','jump','छेउ 2 को − लाइनलाई GND बनाउँछ।');
+w(2,'esp.3V3','bb:r1p:2','3v3','or','jump','बायाँ छेउको रातो + लाइनभरि 3.3 V पुर्‍याउँछ।');
+w(2,'esp.GND2','bb:r1n:4','gnd','blk','jump','बायाँ छेउको नीलो − लाइनलाई GND बनाउँछ।');
+w(2,'esp.VIN','bb:r2p:2','5v','red','jump','दायाँ छेउको रातो + लाइनभरि 5 V पुर्‍याउँछ। USB लगाउँदा मात्र 5 V आउँछ।');
+w(2,'esp.GND1','bb:r2n:4','gnd','blk','jump','दायाँ छेउको नीलो − लाइनलाई GND बनाउँछ।');
 /* 3 */
-[['crash1','a5',3,3],['crash2','b5',5,5]].forEach(([p,h,v,g])=>{
-  w(3,p+'.VCC','bb:r1p:'+v,'3v3','or','jump','Sensor लाई 3.3 V दिन्छ।');
-  w(3,p+'.GND','bb:r1n:'+g,'gnd','blk','jump','Sensor को माइनस।');
+[['crash1','j50',11,13],['crash2','i50',18,20]].forEach(([p,h,v,g])=>{
   w(3,p+'.OUT','bb:'+h,'sig','vio','jump','ठोक्किएको खबर ल्याउँछ। दुवै sensor को OUT breadboard को एउटै छोटो लाइनमा भेटिन्छ।');
+  w(3,p+'.VCC','bb:r1p:'+v,'3v3','or','jump','Sensor लाई 3.3 V दिन्छ। 5 V छेउमा कहिल्यै होइन।');
+  w(3,p+'.GND','bb:r1n:'+g,'gnd','blk','jump','Sensor को माइनस।');
 });
-w(3,'bb:e5','esp.TX2','sig','vio','jump','दुवै crash sensor को खबर ESP32 को TX2 (17) pin मा लैजान्छ।');
+w(3,'bb:f50','esp.TX2','sig','vio','jump','दुवै crash sensor को खबर ESP32 को TX2 (17) pin मा लैजान्छ।');
 /* 4 */
-[['irFL','D4',1,1],['irFR','D13',22,22],['irRL','D14',2,2],['irRR','D5',20,20]].forEach(([p,d,v,g])=>{
+[['irFL','D4',1,2],['irFR','D13',4,1],['irRL','D14',22,21],['irRR','D5',24,22]].forEach(([p,d,v,g])=>{
   w(4,p+'.VCC','bb:r1p:'+v,'3v3','or','jump','Sensor लाई 3.3 V दिन्छ।');
   w(4,p+'.GND','bb:r1n:'+g,'gnd','blk','jump','Sensor को माइनस।');
   w(4,p+'.OUT','esp.'+d,'sig','teal','jump','भुइँ छ कि छैन भन्ने खबर ESP32 लाई दिन्छ।');
 });
 /* 5 */
-w(5,'gyro.VCC','bb:r1p:11','3v3','or','jump','Sensor लाई 3.3 V दिन्छ।');
-w(5,'gyro.GND','bb:r1n:11','gnd','blk','jump','Sensor को माइनस।');
+w(5,'gyro.VCC','bb:r1p:8','3v3','or','jump','Sensor लाई 3.3 V दिन्छ।');
+w(5,'gyro.GND','bb:r1n:9','gnd','blk','jump','Sensor को माइनस।');
 w(5,'gyro.SCL','esp.D22','sig','grn','jump','ESP32 र sensor सँगै चल्ने ताल मिलाउँछ।');
 w(5,'gyro.SDA','esp.D21','sig','yel','jump','घुमाइ र ढल्काइको अंक ल्याउँछ।');
 /* 6 */
-[['sonarL','D23',1,2,2,'b10',6],['sonarF','D19',11,10,10,'c10',15],['sonarR','D18',21,18,18,'d10',23]].forEach(([p,d,c,v,g,t,n])=>{
-  w(6,p+'.Vcc','bb:r2p:'+v,'5v','red','jump','यो sensor लाई 5 V चाहिन्छ, त्यसैले छेउ 2 मा जान्छ।');
+/* Echo rows count down (60, 56, 52): the left half's printed numbers fall from the top. The third resistor ends on the left edge's GND */
+[['sonarL','D23',60,6,7,'b15',7],['sonarF','D19',48,8,9,'c15',17],['sonarR','D18',38,10,11,'d15',25]].forEach(([p,d,c,v,g,t,n])=>{
+  w(6,p+'.Vcc','bb:r2p:'+v,'5v','red','jump','यो sensor लाई 5 V चाहिन्छ, त्यसैले दायाँ छेउमा जान्छ।');
   w(6,p+'.Gnd','bb:r2n:'+g,'gnd','blk','jump','Sensor को माइनस।');
   w(6,p+'.Trig','bb:'+t,'sig','blu','jump','आवाज पठाउने आदेश। तीनैवटाको Trig एउटै छोटो लाइनमा भेटिन्छ।');
   w(6,p+'.Echo','bb:f'+c,'echo','vio','jump','यहाँ 5 V आउँछ! यो तार ESP32 मा होइन, breadboard को खाली लाइनमा मात्र जान्छ।',{hot:1});
-  w(6,'bb:h'+c,'bb:h'+(c+4),'echo','#d9b98a','r1k','पहिलो 1K resistor। Echo को लाइनबाट बिचको लाइनसम्म।',{hot:1});
-  w(6,'bb:i'+(c+4),'bb:i'+(c+8),'sig','#d9b98a','r1k','दोस्रो 1K resistor। बिचको लाइनबाट अर्को खाली लाइनसम्म।');
-  w(6,'bb:j'+(c+8),'bb:r2n:'+n,'sig','#d9b98a','r1k','तेस्रो 1K resistor। त्यही लाइनबाट GND सम्म।');
-  w(6,'bb:f'+(c+4),'esp.'+d,'sig','vio','jump','बिचको लाइनमा 5 V घटेर करिब 3.3 V भइसक्यो। अब मात्र ESP32 मा जान्छ।');
+  w(6,'bb:h'+c,'bb:h'+(c-4),'echo','#d9b98a','r1k','पहिलो 1K resistor। Echo को लाइनबाट बिचको लाइनसम्म।',{hot:1});
+  w(6,'bb:i'+(c-4),'bb:i'+(c-8),'sig','#d9b98a','r1k','दोस्रो 1K resistor। बिचको लाइनबाट अर्को खाली लाइनसम्म।');
+  w(6,'bb:j'+(c-8),'bb:r1n:'+n,'sig','#d9b98a','r1k','तेस्रो 1K resistor। त्यही लाइनबाट बायाँ छेउको GND सम्म।');
+  w(6,'bb:f'+(c-4),'esp.'+d,'sig','vio','jump','बिचको लाइनमा 5 V घटेर करिब 3.3 V भइसक्यो। अब मात्र ESP32 मा जान्छ।');
 });
-w(6,'bb:a10','esp.RX2','sig','blu','jump','तीनैवटा Trig लाई ESP32 को RX2 (16) pin मा जोड्छ।');
+w(6,'bb:e15','esp.RX2','sig','blu','jump','तीनैवटा Trig लाई ESP32 को RX2 (16) pin मा जोड्छ।');
 /* 7 */
 [['A'],['B']].forEach(([k])=>{
   w(7,'jack.+','conv'+k+'.IN+','12v','red','power','Adapter को +12 V converter '+k+' मा लैजान्छ।');
@@ -78,22 +81,22 @@ w(7,'meter.−','convA.OUT−','meter','blk','jump','Multimeter को काल
 w(8,'convA.OUT+','servo.रातो','5v','red','power','Servo लाई converter A को 5.0 V दिन्छ, ESP32 को होइन।');
 w(8,'convA.OUT−','servo.खैरो','gnd','blk','power','Servo को माइनस।');
 w(8,'esp.D15','servo.सुन्तला','sig','or','jump','कति घुम्ने भन्ने आदेश। सुन्तला भए पनि यो 3.3 V बिजुलीको तार होइन।');
-w(8,'convA.OUT−','bb:r2n:8','gnd','blk','jump','Converter A र ESP32 को GND एउटै बनाउँछ। यो नभए servo ले आदेश बुझ्दैन।');
+w(8,'convA.OUT−','bb:r1n:15','gnd','blk','jump','Converter A र ESP32 को GND एउटै बनाउँछ। यो नभए servo ले आदेश बुझ्दैन।');
 w(8,'esp.D12','lid.NO','sig','grn','jump','ढक्कन बन्द छ कि छैन थाहा दिन्छ। बिचमा अरू केही नराख्ने।');
-w(8,'lid.COM','bb:r2n:4','gnd','blk','jump','Switch को अर्को खुट्टा GND मा।');
+w(8,'lid.COM','bb:r1n:23','gnd','blk','jump','Switch को अर्को खुट्टा GND मा।');
 /* 9 */
 w(9,'esp.D27','l298.IN1','sig','blu','jump','बायाँ मोटरको पहिलो आदेश।');
 w(9,'esp.D33','l298.IN2','sig','teal','jump','बायाँ मोटरको दोस्रो आदेश।');
 w(9,'esp.D25','l298.IN3','sig','vio','jump','दायाँ मोटरको पहिलो आदेश।');
 w(9,'esp.D26','l298.IN4','sig','brn','jump','दायाँ मोटरको दोस्रो आदेश।');
-w(9,'esp.D32','bb:a16','sig','grn','jump','दुवै मोटर खोल्ने वा बन्द गर्ने आदेश, breadboard को खाली लाइनमा।');
-w(9,'bb:b16','l298.ENA','sig','grn','jump','त्यही आदेश ENA मा। पहिले ENA को jumper निकाल्ने।');
-w(9,'bb:c16','l298.ENB','sig','grn','jump','त्यही आदेश ENB मा। पहिले ENB को jumper निकाल्ने।');
-w(9,'bb:d16','bb:d20','sig','#d9b98a','r10k','10K resistor। ESP32 सुरु हुँदा मोटर बन्द राख्छ।');
-w(9,'bb:a20','bb:r1n:16','gnd','blk','jump','10K resistor को अर्को छेउलाई GND मा जोड्छ।');
+w(9,'esp.D32','bb:e22','sig','grn','jump','दुवै मोटर खोल्ने वा बन्द गर्ने आदेश, breadboard को खाली लाइनमा।');
+w(9,'bb:b22','l298.ENA','sig','grn','jump','त्यही आदेश ENA मा। पहिले ENA को jumper निकाल्ने।');
+w(9,'bb:a22','l298.ENB','sig','grn','jump','त्यही आदेश ENB मा। पहिले ENB को jumper निकाल्ने।');
+w(9,'bb:d22','bb:d26','sig','#d9b98a','r10k','10K resistor। ESP32 सुरु हुँदा मोटर बन्द राख्छ।');
+w(9,'bb:a26','bb:r2n:22','gnd','blk','jump','10K resistor को अर्को छेउलाई GND मा जोड्छ।');
 w(9,'convB.OUT+','l298.12V','7v5','red','power','Pin मा "12V" लेखिए पनि यहाँ converter B को 7.5 V जान्छ।');
 w(9,'convB.OUT−','l298.GND','gnd','blk','power','मोटरको बिजुली फर्कने माइनस तार।');
-w(9,'l298.GND','bb:r2n:12','gnd','blk','jump','L298N र ESP32 को GND एउटै बनाउँछ। Screw मा दुई तार सँगै कस्ने।');
+w(9,'l298.GND','bb:r2n:14','gnd','blk','jump','L298N र ESP32 को GND एउटै बनाउँछ। Screw मा दुई तार सँगै कस्ने।');
 w(9,'l298.OUT1','motorL.1','mot','blu','power','बायाँ मोटर। तपाईंको मोटरको तार रातो र कालो छ, तर यो कालो GND होइन।');
 w(9,'l298.OUT2','motorL.2','mot','teal','power','बायाँ मोटरको अर्को तार। उल्टो घुमे प्रोग्राममा मिलाउन सकिन्छ।');
 w(9,'l298.OUT3','motorR.1','mot','vio','power','दायाँ मोटर।');
@@ -105,15 +108,16 @@ w(10,'tx2.HDMI','monitor.HDMI','data','#26262a','cable','Monitor मा चि�
 w(10,'tx2.LAN','router.LAN','data','wht','cable','Router बाट internet दिन्छ। Setup गर्दा मात्र चाहिन्छ।');
 w(10,'lidar.CABLE','lusb.PLUG','cable','#26262a','cable','Lidar को आफ्नै cable हरियो adapter को सेतो socket मा जान्छ। तार हातले नजोड्ने।');
 w(10,'lusb.USB','hub.1','usb','#26262a','cable','Hub किनेपछिको जोडाइ। अहिले यसलाई एक्लै सिधै TX2 को USB मा लगाउने।',{plan:1});
-w(10,'esp.USB','hub.2','usb','wht','cable','Hub किनेपछिको जोडाइ। अहिले यसलाई एक्लै सिधै TX2 को USB मा लगाउने।',{plan:1,via:[[8,1.6],[16.4,3],[18.5,9]]});
+w(10,'esp.USB','hub.2','usb','wht','cable','Hub किनेपछिको जोडाइ। अहिले यसलाई एक्लै सिधै TX2 को USB मा लगाउने।',{plan:1,via:[[3,-21.4],[10.5,-19.5],[12.4,-12],[12.6,1],[17.7,6],[21,9.3]]});
 w(10,'hub.TX2','tx2.USB','usb','#26262a','cable','Hub किनेपछिको जोडाइ। TX2 मा ठूलो USB port एउटा मात्र छ।',{plan:1});
 w(10,'adapter.PLUG','tx2.12V','12v','#26262a','cable','TX2 को बिजुली। सबैभन्दा अन्तिममा लगाउने।',{id:'adapter-tx2',via:[[-25,46.8],[8,47.6],[27,46.8]]});
 /* 11: encoder किनिएको छैन, model तय छैन। त्यसैले plan, र यसको बिजुलीको तार सूचीमा छैन */
-[['encL','VP','VN',9,6,12,9,'बायाँ'],['encR','D34','D35',22,17,24,19,'दायाँ']].forEach(([p,pa,pb,ca,ra,cb,rb,side])=>{
+w(11,'bb:r1p:25','bb:r1p:26','3v3','or','jump','रातो लाइन बिचमा टुटेको छ। यो सानो तारले माथिको 3.3 V तलको आधामा पुर्‍याउँछ।',{plan:1});
+[['encL','VP','VN',27,28,23,31,'बायाँ'],['encR','D34','D35',19,35,15,38,'दायाँ']].forEach(([p,pa,pb,ca,ra,cb,rb,side])=>{
   [['A',pa,ca,ra,'yel'],['B',pb,cb,rb,'grn']].forEach(([n,d,c,r,col])=>{
-    w(11,p+'.'+n,'bb:e'+c,'sig',col,'jump',side+' encoder को '+n+' signal, breadboard को खाली लाइनसम्म।',{plan:1});
-    w(11,'bb:a'+c,'bb:r1p:'+r,'sig','#d9b98a','r10k','10K resistor। यो लाइनलाई 3.3 V तिर तान्छ। ESP32 भित्र यी pin का लागि resistor छैन। 5 V छेउमा कहिल्यै नजोड्ने।',{plan:1});
-    w(11,'bb:c'+c,'esp.'+d,'sig',col,'jump','पाङ्ग्रा घुमेको गन्ती ESP32 लाई दिन्छ।',{plan:1});
+    w(11,p+'.'+n,'bb:f'+c,'sig',col,'jump',side+' encoder को '+n+' signal, breadboard को खाली लाइनसम्म।',{plan:1});
+    w(11,'bb:j'+c,'bb:r1p:'+r,'sig','#d9b98a','r10k','10K resistor। यो लाइनलाई 3.3 V तिर तान्छ। ESP32 भित्र यी pin का लागि resistor छैन। 5 V छेउमा कहिल्यै नजोड्ने।',{plan:1});
+    w(11,'bb:g'+c,'esp.'+d,'sig',col,'jump','पाङ्ग्रा घुमेको गन्ती ESP32 लाई दिन्छ।',{plan:1});
   });
 });
 W.forEach(x=>x.id=x.id||x.a+'>'+x.b);
@@ -122,7 +126,7 @@ W.forEach(x=>x.id=x.id||x.a+'>'+x.b);
 const PARTS = {
   esp:{nm:'ESP32',st:1,ph:'esp',d:'सानो कम्प्युटर। Sensor पढ्छ र मोटरलाई आदेश दिन्छ। खतरा आउँदा आफैं मोटर रोक्छ।',warn:'Signal pin मा 3.3 V मात्र। 5 V ले बिगार्न सक्छ। TX2 र RX2 यसका pin का नाम हुन्, Jetson TX2 कम्प्युटर होइन। फोटोमा यसको पछाडिपट्टि देखिन्छ।'},
   laptop:{nm:'Laptop',st:1,till:9,d:'प्रोग्राम पठाउने र टेस्ट हेर्ने कम्प्युटर।'},
-  bb:{nm:'Breadboard',st:2,ph:'bb',d:'प्वालमा तार घुसाएर जोड्ने बोर्ड। छेउका लामा लाइनले बिजुली बाँड्छन्। बिचका 5 प्वालका छोटा लाइन भित्रै जोडिएका हुन्छन्।',warn:'लामा लाइन बिचमा टुटेका हुन सक्छन्। त्यसैले यहाँ सबै तार एउटै आधामा राखिएका छन्।'},
+  bb:{nm:'Breadboard',st:2,ph:'bb',d:'प्वालमा तार घुसाएर जोड्ने बोर्ड। छेउका लामा लाइनले बिजुली बाँड्छन्। बिचका 5 प्वालका छोटा लाइन भित्रै जोडिएका हुन्छन्।',warn:'तपाईंको बोर्डका छेउका लाइन बिचमा टुटेका छन्। त्यसैले बिजुलीका तार माथिल्लो आधामा मात्र राख्ने। दायाँ र बायाँ लाइनका नम्बर उल्टा छन्: बायाँ माथि 60 बाट घट्छ, दायाँ माथि 0 बाट बढ्छ।'},
   crash1:{nm:'Crash sensor 1',st:3,ph:'crash',d:'सानो थिचिने switch। रोबोट ठोक्किँदा थिचिन्छ र मोटर बन्द हुन्छ।',warn:'यसलाई D12 मा कहिल्यै नजोड्ने।'},
   crash2:{nm:'Crash sensor 2',st:3,ph:'crash',d:'सानो थिचिने switch। रोबोट ठोक्किँदा थिचिन्छ र मोटर बन्द हुन्छ।',warn:'यसलाई D12 मा कहिल्यै नजोड्ने।'},
   irFL:{nm:'Infrared अगाडि बायाँ',st:4,ph:'ir',d:'भुइँतिर हेर्छ। भुइँ नदेखिए रोबोट रोकिन्छ। भुइँबाट करिब 3 cm माथि राख्ने।'},
@@ -173,8 +177,8 @@ const STEPS = [
   ok:'ESP32 को नीलो बत्ती करिब 2 सेकेन्ड बल्छ र आफैं निभ्छ।', bad:'Port देखिएन भने अर्को USB cable लगाउने। कुनै cable ले charge मात्र गर्छ।'},
  {t:'बिजुलीका दुई छेउ', lead:'ESP32 मा GND pin दुईवटा मात्र छन्। त्यसैले breadboard ले सबैलाई बिजुली बाँड्छ।',
   danger:['3.3 V र 5 V का + लाइन एकअर्कासँग कहिल्यै नजोड्नुहोस्।'],
-  before:['USB निकाल्ने।','छेउमा टेप टाँसेर “3.3 V” र “5 V” लेख्ने।','लामा लाइन बिचमा टुटेका हुन सक्छन्। सबै तार एउटै आधामा राख्ने।'],
-  test:['चारैवटा तार फेरि मिलाउने, अनि USB लगाउने।','Multimeter छ भने छेउ 1 मा करिब 3.3 V र छेउ 2 मा करिब 5 V नाप्ने।'],
+  before:['USB निकाल्ने।','Breadboard लाई ठाडो राख्ने: बायाँ छेउमा माथि 60, दायाँ छेउमा माथि 0 देखिने गरी। ESP32 लाई त्यसको माथि, USB port माथितिर र chip आफूतिर फर्काएर राख्ने।','टेप टाँसेर बायाँ छेउमा “3.3 V”, दायाँ छेउमा “5 V” लेख्ने।','छेउका लाइन बिचमा टुटेका छन्। चारैवटा तार माथिल्लो आधामा राख्ने।'],
+  test:['चारैवटा तार फेरि मिलाउने, अनि USB लगाउने।','Multimeter छ भने बायाँ छेउमा करिब 3.3 V र दायाँ छेउमा करिब 5 V नाप्ने।'],
   ok:'ESP32 पहिले जस्तै चल्छ र कुनै तार तातो हुँदैन।'},
  {t:'Crash sensor, 2 वटा', lead:'रोबोटको अगाडिको bumper। ठोक्किँदा मोटर तुरुन्त बन्द हुन्छ।',
   danger:['ESP32 मा छापिएको TX2 भनेको pin 17 हो। यो Jetson TX2 कम्प्युटर होइन।'],

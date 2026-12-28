@@ -7,8 +7,9 @@ const LATER = STEPS.length - 1, BUILD = LATER - 1;   // the last page shows part
 const pinName = (p, n) => p !== 'esp' ? n : ({GND1:'GND', GND2:'GND', TX2:'TX2 (17)', RX2:'RX2 (16)', VP:'VP (36)', VN:'VN (39)', USB:'USB port'}[n] || n);
 function endName(ref, short) {
   if (ref.startsWith('bb:r')) { const [, r] = ref.split(':'), s = r[1], plus = r[2] === 'p';
-    return short ? `छेउ ${s} ${plus ? '+' : '−'}` : `Breadboard छेउ ${s} को ${plus ? '+ (' + (s === '1' ? '3.3 V' : '5 V') + ')' : '− (GND)'}`; }
-  if (ref.startsWith('bb:')) { const up = 'abcde'.includes(ref[3]), n = ref.slice(4); return short ? `लाइन ${n}` : `Breadboard लाइन ${n} (${up ? '3.3 V' : '5 V'} छेउतिरको आधा)`; }
+    const v = s === '1' ? '3.3 V' : '5 V', side = s === '1' ? 'बायाँ' : 'दायाँ';
+    return short ? `${v} छेउ ${plus ? '+' : '−'}` : `Breadboard ${side} छेउ (${v}), ${plus ? 'रातो + लाइन' : 'नीलो − लाइन, GND'}`; }
+  if (ref.startsWith('bb:')) { const left = 'fghij'.includes(ref[3]), n = ref.slice(4), s = left ? 'बायाँ' : 'दायाँ'; return short ? `${s} ${n}` : `Breadboard ${s} आधा, लाइन ${n}`; }
   const [p, ...r] = ref.split('.'), n = pinName(p, r.join('.')), hide = ['PLUG','CABLE','SMA'].includes(n);
   return short ? (hide ? PARTS[p].nm : n) : PARTS[p].nm + (hide ? '' : ' को ' + n);
 }
@@ -181,7 +182,7 @@ function makeLabels() {
   if (a) { const o = wo(a), up = p => p.clone().setY(p.y + 1.9); L(VOLT[a.t].tag, 'volt', o.curve.getPoint(.5).setY(o.curve.getPoint(.5).y + .4), 0, null, VOLT[a.t].c); L(endName(a.a, 1), 'pin', up(end(a.a).p), 1); L(endName(a.b, 1), 'pin', up(end(a.b).p), 1); }
   const ends = a ? [a.a, a.b].map(r => r.startsWith('bb:') ? 'bb' : r.split('.')[0]) : null;
   for (const id in PARTS) { if (!partVisible(id) || (st.step === LATER && PARTS[id].st < LATER)) continue; if (ends && !ends.includes(id)) continue; if (st.part && id !== st.part) continue; if (!a && !st.part && st.step === 0 && view.clientWidth < 560 && !FEW.includes(id)) continue;
-    const b = NODE[id].userData.box, p = b.getCenter(V()); p.y = b.max.y + .6; if (a) p.z = b.min.z + (id === 'bb' ? 9.5 : -.5); if (id === 'bb' && !a) p.x += 9;
+    const b = NODE[id].userData.box, p = b.getCenter(V()); p.y = b.max.y + .6; if (a) p.z = b.min.z - .5; if (id === 'bb') p.z = b.max.z - 5;
     const now = PARTS[id].st === st.step || (wiresOf(st.step).some(x => touches(x, id)));
     L(PARTS[id].nm + (PARTS[id].buy === 1 ? ' · किन्न बाँकी' : ''), 'part' + (PARTS[id].buy ? ' buy' : ''), p, now ? 2 : ['esp','tx2','bb','l298','lidar'].includes(id) ? 3 : 4, id); }
   labels.sort((p, q) => p.pr - q.pr); labels.forEach(l => { l.w = l.e.offsetWidth; l.h = l.e.offsetHeight; });
@@ -214,8 +215,27 @@ const li = a => a.map(t => `<li>${code(t)}</li>`).join('');
 const danger = a => a ? `<div class="danger">${a.map(t => `<p>⚠ ${code(t)}</p>`).join('')}</div>` : '';
 const row = x => `<li class="${x === active() ? 'on' : ''}"><button class="go" data-wire="${x.id}"><i style="--c:${x.c}"></i><span>${endName(x.a)} → ${endName(x.b)}</span><b>${VOLT[x.t].tag}</b></button>${real(x) ? `<button class="tick" data-tick="${x.id}" aria-pressed="${done.has(x.id)}" aria-label="जोडेँ">${done.has(x.id) ? '✔' : '○'}</button>` : ''}</li>`;
 const rows = l => `<ul class="rows">${l.map(row).join('')}</ul>`;
+/* flat map of the part of the breadboard that this wire uses: the exact hole, ringed */
+const bbRef = r => { const p = r.split(':'); return p.length === 3 ? BB.xy(p[1], p[2]) : BB.xy(r[3], r.slice(4)); };
+function bbMap(x) {
+  const ends = [x.a, x.b].filter(r => r.startsWith('bb:')); if (!has3D || !ends.length) return '';
+  const pts = ends.map(bbRef), mid = (Math.min(...pts.map(p => p[1])) + Math.max(...pts.map(p => p[1]))) / 2, half = Math.max(3.2, (Math.max(...pts.map(p => p[1])) - Math.min(...pts.map(p => p[1]))) / 2 + 1.6);
+  const top = Math.max(-16.5, Math.min(16.5 - 2 * half, mid - half)), bot = top + 2 * half, inn = y => y > top - .3 && y < bot + .3, {at, rail} = BB.rows, C2 = BB.cols; let h = '';
+  const dot = (a, b) => { if (inn(b)) h += `<rect x="${(a - .1).toFixed(2)}" y="${(b - .1).toFixed(2)}" width=".2" height=".2" fill="#55524a"/>`; };
+  for (const [r, c, lx] of [['r1p','#d9483b',-5.2],['r1n','#2f8fc4',-3.78],['r2p','#d9483b',3.78],['r2n','#2f8fc4',5.2]]) { h += `<path d="M${lx} -15.6V-.5M${lx} .5V15.6" stroke="${c}" stroke-width=".09"/>`; for (let i = 1; i <= 50; i++) dot(C2[r], at(rail(i)));
+    h += `<text x="${C2[r]}" y="-15.85" font-size=".7" fill="${c}">${r[2] === 'p' ? '+' : '−'}</text>`; }
+  h += '<rect x="-.25" y="-16.5" width=".5" height="33" fill="#d8d2bd"/>';
+  for (let k = 0; k < 63; k++) for (const l of 'abcdefghij') dot(C2[l], at(k));
+  for (let n = 0; n <= 60; n += 5) for (const [tx, k, rot] of [[-3.32, 61 - n, -90], [3.32, n + 1, 90]]) if (inn(at(k))) h += `<text transform="translate(${tx} ${at(k)}) rotate(${rot})" y=".17" font-size=".48" fill="#444">${n}</text>`;
+  [...'jihgfedcba'].forEach(l => h += `<text transform="translate(${C2[l]} -16.1) rotate(180)" y=".14" font-size=".4" fill="#666">${l.toUpperCase()}</text>`);
+  const i = W.indexOf(x); W.forEach((o, j) => { if (j < i && o.s <= x.s && !o.power) [o.a, o.b].forEach(r => { if (r.startsWith('bb:')) { const [a, b] = bbRef(r); if (inn(b)) h += `<rect x="${a - .19}" y="${b - .19}" width=".38" height=".38" rx=".06" fill="${o.k[0] === 'r' && o.k !== 'rj' ? '#a98654' : o.c}" opacity=".45"/>`; } }); });
+  const col = x.k[0] === 'r' ? '#8a5a1f' : x.c; if (pts.length > 1) h += `<path d="M${pts[0]}L${pts[1]}" stroke="${col}" stroke-width=".16"/>`;
+  pts.forEach(([a, b]) => h += `<circle cx="${a}" cy="${b}" r=".5" fill="#ffd34d" stroke="#111" stroke-width=".1"/><rect x="${a - .2}" y="${b - .2}" width=".4" height=".4" rx=".06" fill="${col}"/>`);
+  return `<figure class="bbmap"><svg viewBox="-5.5 ${top.toFixed(2)} 11 ${(2 * half).toFixed(2)}" role="img" aria-label="${ends.map(r => endName(r)).join(', ')}" fill="none" text-anchor="middle" font-family="Arial, sans-serif" font-weight="600">${h}</svg><figcaption>तपाईंको breadboard, ठाडो राखेर (माथि बायाँ 60, दायाँ 0)। पहेँलो घेरामा घुसाउने। मधुरो रङमा अघि राखिसकेका तार।</figcaption></figure>`;
+}
 function wireCard(x) { const n = buyNote(x), r = x.k[0] === 'r';
   return `<div class="wire" style="--c:${x.c}"><p class="v">${VOLT[x.t].tag}</p><div class="ends"><span>बाट</span><b>${endName(x.a)}</b><span>सम्म</span><b>${endName(x.b)}</b></div><p>${x.why}</p></div>${x.hot ? danger(['Echo लाई सिधै ESP32 मा कहिल्यै नजोड्नुहोस्।']) : ''}${n ? `<p class="need">${n}।${x.plan ? ' यो तार अहिले तयार जोडाइ होइन।' : ''}</p>` : ''}
+  ${bbMap(x)}
   <p>${r ? 'रङका धर्का: खैरो, कालो, ' + (x.k === 'r1k' ? 'रातो' : 'सुन्तला') + ', सुनौलो। धर्का फरक भए multimeter ले नाप्ने। कुन खुट्टा कता भन्ने फरक पर्दैन।' : 'चित्रमा रङ: ' + colName(x.c) + '। तपाईंको तारको रङ फरक भए पनि pin को नाम मिले पुग्छ।'}</p>
   ${real(x) ? `<button class="big" data-tick="${x.id}" aria-pressed="${done.has(x.id)}">${done.has(x.id) ? '✔ जोडिसकेँ' : 'यो ' + (r ? 'resistor' : 'तार') + ' जोडेँ'}</button>` : ''}`; }
 
