@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shop</title><link rel="stylesheet" href="/style.css">
+<main style="max-width:640px"><h1>Shop</h1>
+<div class="card"><div class="state" id="state">Starting</div><p class="soft" id="note"></p>
+<button class="go" id="go" hidden>Parcel is in. Go!</button>
+<div class="row"><button class="bad" data-do="stop">Stop</button><button data-do="continue">Go on</button><button data-do="back">Back up</button><button data-do="home">Drive home</button></div>
+<p id="say" role="status"></p></div>
+<canvas id="map" width="1200" height="800" aria-label="Map with the robot"></canvas>
+<p class="soft">Orange: robot and its way. Blue dots: what the lidar sees. Red: a person.</p>
+<div class="card"><h2 style="margin-top:0">Orders</h2><table id="orders"></table></div>
+<div class="card"><h2 style="margin-top:0">Test the robot</h2><div class="row"><button data-street="person">Person walks across</button><button data-street="barrier_on">Block the street</button><button data-street="barrier_off">Free the street</button></div></div>
+<p class="soft" id="parts"></p></main>
+<script>
+const $=id=>document.getElementById(id),c=$('map'),g=c.getContext('2d');let doors={},pic=null;
+const NAMES={WAITING:'At home, waiting for an order',LOADING:'Load the parcel',DRIVING:'Driving',HOLDING:'Waiting',ARRIVED:'At the door',OPEN:'Box is open',RETURNING:'Driving home',NEEDS_HELP:'Needs help',EMERGENCY_STOP:'Stopped',RESUMING:'Checking'};
+const post=(url,body)=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).then(a=>$('say').textContent=a.text).catch(()=>$('say').textContent='No connection to the robot.');
+for(const b of document.querySelectorAll('[data-do]'))b.onclick=()=>post('/api/shop',{do:b.dataset.do});
+for(const b of document.querySelectorAll('[data-street]'))b.onclick=()=>post('/api/street',{do:b.dataset.street});
+$('go').onclick=()=>post('/api/shop',{do:'go'});
+fetch('/api/doors').then(r=>r.json()).then(d=>doors=d);
+function draw(s){if(!s.map||!s.map.w)return;if(!pic){pic=new Image();pic.src='/map.png';c.height=Math.round(c.width*s.map.h/s.map.w)}
+const k=c.width/s.map.w,X=x=>(x-s.map.x)*k,Y=y=>c.height-(y-s.map.y)*k;g.clearRect(0,0,c.width,c.height);if(pic.complete&&pic.naturalWidth)g.drawImage(pic,0,0,c.width,c.height);
+for(const [n,d] of Object.entries(doors)){g.fillStyle=`rgb(${d.colour})`;g.beginPath();g.arc(X(d.mark[0]),Y(d.mark[1]),16,0,7);g.fill();g.fillStyle='#fff';g.font='bold 20px system-ui';g.textAlign='center';g.fillText(n,X(d.mark[0]),Y(d.mark[1])+7)}
+if(s.route.length){g.strokeStyle='#e8820c';g.lineWidth=5;g.setLineDash([12,9]);g.beginPath();s.route.forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1])));g.stroke();g.setLineDash([])}
+g.fillStyle='#2a6fc9';for(const p of s.scan)g.fillRect(X(p[0])-2.5,Y(p[1])-2.5,5,5);
+g.fillStyle='#c02a22';for(const p of s.people){g.beginPath();g.arc(X(p[0]),Y(p[1]),14,0,7);g.fill()}
+if(s.place){g.save();g.translate(X(s.place[0]),Y(s.place[1]));g.rotate(-s.place[2]);g.fillStyle='#e8820c';g.strokeStyle='#22282f';g.lineWidth=3;g.fillRect(-.09*k,-.15*k,.43*k,.3*k);g.strokeRect(-.09*k,-.15*k,.43*k,.3*k);g.fillStyle='#22282f';g.beginPath();g.moveTo(.32*k,0);g.lineTo(.2*k,-.08*k);g.lineTo(.2*k,.08*k);g.fill();g.restore()}}
+async function look(){let s;try{s=await(await fetch('/api/state')).json()}catch{$('state').textContent='No connection to the robot';return}
+$('state').textContent=NAMES[s.state]||'Starting';$('note').textContent=(s.state==='HOLDING'?s.drive+'. ':'')+(s.note||'');$('go').hidden=!(s.state==='LOADING'&&!s.closing);
+$('orders').replaceChildren(...(s.orders||[]).slice(-6).reverse().map(o=>{const r=document.createElement('tr');for(const t of [o.number,o.name,doors[o.door]?.name||o.door,o.number===s.order?'now':o.result]){const d=document.createElement('td');d.textContent=t;r.append(d)}return r}));
+$('parts').textContent=`Box: ${s.unlocked?'open':'locked'}. Lidar fits the map: ${Math.round(100*(s.fit||0))}%. Safety: ${s.safety}. ESP32: ${s.board}.`;draw(s)}
+look();setInterval(look,500);
+</script></html>

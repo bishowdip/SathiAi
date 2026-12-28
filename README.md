@@ -3,14 +3,24 @@
 A small robot that brings a parcel to a door by itself, like Yandex's delivery robots. It's the project of
 Group 8 in the module ST6058CEM Intelligent Agents.
 
-You order on a web page and get a PIN. The robot drives there on its own map, waits for people on the way,
-and opens its box only for the right PIN.
+You order on a web page. The robot drives to your door on its own map, waits for people on the way, and opens
+its box only when you unlock it from the phone that ordered.
 
-**Today there is a plan. Nothing of it is built yet.**
+**The phone replaces the PIN.** The plan still speaks of a PIN. The simulation gives each order a secret link
+instead, and only that link can open the box.
+
+**Today the whole delivery runs in a simulation, and the ESP32's program is written. Nothing has run on the
+real robot yet.**
+
+![The simulated robot brings a parcel to a door](simulation/simulation.gif)
 
 | Read this | To find out |
 | --- | --- |
 | [The plan](delivery-robot.md) | How Yandex's robot works, what we build, with which parts, and in which order |
+| [simulation](simulation/README.md) | How to start the simulated street and robot, in ROS 2 and Gazebo |
+| [esp32-tx2](esp32-tx2/README.md) | The ESP32's program, its cable to the Jetson TX2, and their tests |
+| [wiring-guide](wiring-guide/README.md) | How to wire the parts, step by step with pictures (in Nepali) |
+| [wiring-3d](wiring-3d/index.html) | The same wiring as a 3D model (in Nepali). Download the folder and open `index.html` in a browser, with internet |
 | [PROGRESS.md](PROGRESS.md) | What is finished, what comes next, and who does it in which branch |
 
 ## Work on your own branch

@@ -1,0 +1,5 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Delivery robot simulation</title><link rel="stylesheet" href="/style.css">
+<style>body{height:100vh;display:grid;grid-template-columns:minmax(0,1fr) 330px 380px;gap:8px;padding:8px}iframe{border:1px solid var(--line);border-radius:12px;width:100%;height:100%;background:#fff}
+@media(max-width:1200px){body{grid-template-columns:1fr 1fr;grid-template-rows:55vh 1fr;height:auto;min-height:100vh}iframe:first-child{grid-column:1/3}iframe{min-height:560px}}</style>
+<iframe id="gz" title="Gazebo"></iframe><iframe src="/order" title="Customer's phone"></iframe><iframe src="/shop" title="Shop"></iframe>
+<script>document.getElementById('gz').src=`http://${location.hostname}:6080/vnc.html?autoconnect=1&resize=scale&reconnect=1`</script></html>

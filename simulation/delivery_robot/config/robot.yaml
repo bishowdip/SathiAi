@@ -1,0 +1,49 @@
+# Sizes of the robot, in metres and kilograms. THE ONLY PLACE to change them.
+# The model in Gazebo and all programs read this file.
+#
+# x is ahead, y is left, z is up. Zero is on the floor, in the middle between the two driven back wheels.
+#
+# ASSUMPTION = we have not measured our real frame yet. Measure it, change the number, start again.
+
+wheel_radius: 0.05        # ASSUMPTION
+wheel_width: 0.03         # ASSUMPTION
+track: 0.27               # ASSUMPTION: left back wheel to right back wheel, middle to middle
+caster_x: 0.26            # ASSUMPTION: from the back wheels to the front wheels
+caster_y: 0.08            # ASSUMPTION
+caster_radius: 0.025      # ASSUMPTION. Also assumed: the front wheels swing round, like on a shopping cart
+
+rear_x: -0.08             # ASSUMPTION: back end of the frame
+front_x: 0.32             # ASSUMPTION: front end of the frame, without the bumper
+deck_width: 0.22          # ASSUMPTION
+deck_z: 0.075             # ASSUMPTION: height of the plate, middle
+deck_thick: 0.012         # ASSUMPTION
+frame_mass: 3.2           # ASSUMPTION: plate, motors, battery, Jetson
+
+bumper_front: 0.34        # ASSUMPTION: the very front of the robot
+half_width: 0.15          # ASSUMPTION: half of the full width, wheels included
+
+box_x: 0.02               # ASSUMPTION: middle of the parcel box
+box_length: 0.20          # from the group's plan: 20 x 15 x 10 cm
+box_width: 0.15
+box_height: 0.10
+box_wall: 0.005
+box_mass: 0.5             # ASSUMPTION
+lid_mass: 0.12            # ASSUMPTION
+
+laser_x: 0.24             # ASSUMPTION: the lidar stands in front of the box ...
+laser_z: 0.245            # ASSUMPTION: ... and looks over it
+camera_x: 0.31            # ASSUMPTION
+camera_z: 0.155           # ASSUMPTION
+camera_tilt: 0.35         # ASSUMPTION: radians, looks up to see people's faces and bodies
+sonar_x: 0.315            # ASSUMPTION
+sonar_y: 0.09             # ASSUMPTION
+sonar_z: 0.11             # ASSUMPTION
+sonar_yaw: 0.175          # ASSUMPTION: the side ones look 10 degrees outwards
+edge_front_x: 0.30        # ASSUMPTION
+edge_front_y: 0.125       # ASSUMPTION
+edge_rear_x: -0.07        # ASSUMPTION
+edge_rear_y: 0.10         # ASSUMPTION
+edge_z: 0.033             # ASSUMPTION
+
+top_speed: 0.3            # m/s, the limit in TOPICS.md
+top_turn: 1.0             # rad/s, the limit in TOPICS.md

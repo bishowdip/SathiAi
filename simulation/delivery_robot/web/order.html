@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Order a delivery</title><link rel="stylesheet" href="/style.css">
+<main>
+<section id="new"><h1>Order a delivery</h1><p class="soft">The robot brings it to your door.</p>
+<h2>Which door?</h2><div class="doors" id="doors"></div>
+<h2><label for="name">Your name</label></h2><input id="name" maxlength="40" autocomplete="off">
+<p></p><button class="go" id="send" disabled>Order</button></section>
+<section id="mine" hidden><h1 id="title"></h1><p class="soft" id="where"></p>
+<div class="card"><ol class="steps" id="steps"></ol></div>
+<button class="go big" id="unlock" hidden>Unlock the box</button>
+<button class="go big" id="close" hidden>I have my parcel. Lock the box</button>
+<button id="again" hidden style="width:100%">Order again</button></section>
+<p id="say" role="status"></p></main>
+<script>
+const $=id=>document.getElementById(id);let door=null;
+let token=location.pathname.startsWith('/o/')?location.pathname.slice(3):null;
+const post=(url,body)=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).catch(()=>({ok:false,text:'No connection to the robot.'}));
+const open=t=>{token=t;history.pushState(0,'',t?'/o/'+t:'/order');$('new').hidden=!!t;$('mine').hidden=!t;$('say').textContent='';if(t)look()};
+fetch('/api/doors').then(r=>r.json()).then(all=>{for(const [k,d] of Object.entries(all)){const b=document.createElement('button');b.type='button';b.setAttribute('aria-pressed','false');
+const i=document.createElement('i');i.style.background=`rgb(${d.colour})`;b.append(i,d.name);b.dataset.door=k;b.onclick=()=>{door=k;$('send').disabled=false;for(const x of $('doors').children)x.setAttribute('aria-pressed',x===b)};$('doors').append(b)}});
+$('send').onclick=async()=>{$('send').disabled=true;const a=await post('/api/order',{door,name:$('name').value});$('send').disabled=false;if(a.ok)open(a.token);else $('say').textContent=a.text};
+$('unlock').onclick=async()=>{$('unlock').disabled=true;const a=await post('/api/unlock',{token});$('say').textContent=a.text;setTimeout(()=>$('unlock').disabled=false,3000)};
+$('close').onclick=async()=>{$('close').disabled=true;const a=await post('/api/close',{token});$('say').textContent=a.text;setTimeout(()=>$('close').disabled=false,3000)};
+$('again').onclick=()=>open(null);
+const STEPS=['Order received','The shop packs your parcel','The robot is on its way','The robot is at your door','You have your parcel'];
+async function look(){if(!token)return;const t=token;let r;try{r=await fetch('/api/order/'+t)}catch{$('say').textContent='No connection to the robot.';return}
+if(t!==token)return;if(!r.ok){$('title').textContent='Order not found';return}const o=await r.json();
+$('title').textContent='Order '+o.number+' for '+o.name;let at={QUEUE:0,LOADING:1,ARRIVED:3,OPEN:3}[o.state]??2;if(o.result==='delivered')at=5;
+const back=o.result==='nobody came'||o.result==='brought back';
+$('where').textContent=back?'The robot took your parcel back to the shop.':o.result==='delivered'?'Delivered. Thank you!':o.state==='QUEUE'?(o.ahead>0?o.ahead+' before you.':'You are next.'):o.state==='HOLDING'?'The robot is '+o.drive+'.':at===2?(o.state==='NEEDS_HELP'||o.state==='EMERGENCY_STOP'?'The robot has stopped. The shop is helping it.':'About '+Math.round(o.left)+' m to go.'):o.state==='ARRIVED'?'Stand at the robot, then tap Unlock.':o.state==='OPEN'?(o.closing?'Please close the lid. Then the lock shuts.':'The box is unlocked. Lift the lid and take your parcel.'):'';
+$('steps').replaceChildren(...(back?[]:STEPS).map((s,i)=>{const li=document.createElement('li');li.textContent=s;li.className=i<at?'done':i===at?'now':'';return li}));
+$('unlock').hidden=!(o.state==='ARRIVED');$('close').hidden=!(o.state==='OPEN'&&!o.closing);$('again').hidden=o.result==='waiting'}
+if(token){$('new').hidden=true;$('mine').hidden=false}look();setInterval(look,700);
+</script></html>

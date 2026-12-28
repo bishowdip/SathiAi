@@ -9,6 +9,28 @@ Change this page in the same pull request as your work, so that it always tells 
 - Research: how Yandex's delivery robots work, and what a small one can take from them
 - [The plan](delivery-robot.md): what we build, the parts, the tests and the order of work
 - The Jetson TX2 is set up. It runs JetPack 4.3, sees its own small camera, and answers over the network
+- The whole delivery runs [in the simulation](simulation/README.md), there and back, for each of the three doors
+- The box opens from the phone that ordered. This replaces the plan's PIN
+- [The ESP32's program and its link to the TX2](esp32-tx2/README.md) pass 33 tests on a pretend board
+- Wiring guides [with pictures](wiring-guide/README.md) and [in 3D](wiring-3d/index.html), in Nepali
+
+**Nothing of the last four has run on the real boards yet.** No wire of the guides has been tried.
+
+## What the simulation has shown
+
+With the present programs, on 28 December 2026, one drive to each door:
+
+| | Door 1 | Door 2 | Door 3 |
+| --- | --- | --- | --- |
+| Distance from the door's mark | 10.0 cm | 4.6 cm | 1.0 cm |
+| Time there | 79 s | 137 s | 180 s |
+
+- The nearest it came to a walking person was 63 cm, and to the car 87 cm
+- A wrong link, unlocking while driving and unlocking a second time were all refused
+- With one street blocked, it took the other one. When nobody came to the door, it drove home
+- When the lid was opened on the way, it stopped and asked for help
+
+These are single tries. The plan asks for about 20 of each, so those pieces are not finished.
 
 ## What comes next
 
@@ -17,15 +39,15 @@ Write your name in the last column when you take one.
 
 | Branch | Work | State | Who |
 | --- | --- | --- | --- |
-| `street-world` | A simulated street with a shop, doors, a crossing and people | Can start now | |
-| `parcel-box` | Box, lock, lid switch and PIN | Can start now | |
-| `order-page` | Pages for customer, sender and operator | Can start now | |
-| `esp32-program` | The real ESP32's program | Can start now | |
+| `street-world` | A simulated street with a shop, doors, a crossing and people | Works in the simulation | Arbaz, in `arbaz` |
+| `parcel-box` | Box, lock, lid switch and PIN | Works in the simulation, with the phone instead of a PIN. Next: the real box | Arbaz, in `arbaz` |
+| `order-page` | Pages for customer, sender and operator | Works on the simulation's own computer. Next: open it from a real phone | Arbaz, in `arbaz` |
+| `esp32-program` | The real ESP32's program | Written, tested on a pretend board. Next: the real board | Arbaz, in `arbaz` |
 | `tx2-setup` | A newer Docker and ROS 2 Humble on the TX2, then the LiDAR | Begun | |
-| `map-and-place` | Make the map, and find the robot's place on it | Needs `street-world` | |
-| `route-and-drive` | Choose the way, and drive along it | Needs `map-and-place` | |
-| `people-and-crossing` | Wait for people, and cross only when it is free | Needs `route-and-drive` | |
-| `delivery-manager` | A whole delivery, there and back | Needs all of the above, except the real parts | |
+| `map-and-place` | Make the map, and find the robot's place on it | Works in the simulation. Next: measure 20 places | Arbaz, in `arbaz` |
+| `route-and-drive` | Choose the way, and drive along it | Works in the simulation. Next: 20 drives | Arbaz, in `arbaz` |
+| `people-and-crossing` | Wait for people, and cross only when it is free | Works in the simulation. Next: 20 tries | Arbaz, in `arbaz` |
+| `delivery-manager` | A whole delivery, there and back | Works in the simulation | Arbaz, in `arbaz` |
 | `base-and-power` | Base, motors, battery and red button | Needs the missing parts | |
 | `real-map` | Map a real corridor | Needs `tx2-setup` and `base-and-power` | |
 | `real-deliveries` | The tests with the real robot | Needs all of the above | |
