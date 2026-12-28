@@ -3,7 +3,7 @@
 The ESP32 reads the sensors and drives the motors. The Jetson TX2 tells it how fast to go, over a USB cable.
 The ESP32 has the last word: it stops the motors by itself when the TX2 goes silent, a crash sensor is pressed or a wheel is stuck.
 
-**The ESP32's program has not run on the real board yet.** It and its link pass 40 tests on a pretend board.
+**On the real ESP32, only the blue light and the two crash sensors are tested.** The program and its link pass 40 tests on a pretend board.
 The TX2's programs run on the real TX2, with the real lidar and camera: [what is tested there](TX2-HANDOFF.md#what-is-tested).
 With a pretend robot in a pretend corridor, the TX2's programs drew the map and delivered an order. See "What is tested" below.
 

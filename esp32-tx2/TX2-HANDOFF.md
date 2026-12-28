@@ -4,7 +4,8 @@ For bishowdip, and for anyone else who goes on from here. Updated: 28 December 2
 
 The ESP32's program and the TX2's programs are written, and they work together on a normal computer.
 **On the real TX2, the install, the lidar, the camera and all programs run** (28 December 2026), so far with a pretend ESP32.
-The real ESP32, sensors and motors have not been tried yet.
+The real ESP32 runs its program too, tested alone on a laptop: the blue light answers to `go`, and both crash sensors work.
+It has not been connected to the TX2 yet. The other sensors and the motors aren't tested.
 
 - [SURU.md](SURU.md): the same steps for a beginner, in Roman Nepali
 - [README.md](README.md): the ESP32, its pins, and the messages on the cable
@@ -198,7 +199,7 @@ NVIDIA's camera program (on the TX2 itself) -> camera_node (in the container) ->
 
 | Tested | Not tested |
 | --- | --- |
-| The ESP32's program compiles, and passes 40 tests on a pretend board | The real ESP32, wires, sensors, encoders and motors |
+| The ESP32's program compiles, and passes 40 tests on a pretend board. On the real one, the blue light and both crash sensors work | The real ESP32 with the TX2, the other sensors, encoders and motors. The infrared sensors stayed dark in a first try, and the cause isn't known |
 | On the TX2: `robot.sh` install, lidar, camera, start and stop, and the programs behind map. With the real lidar and camera, and a pretend ESP32 | `robot.sh` map and start with the real ESP32 |
 | The camera finds a person in the room. On the way there, the robot said `waiting for a person`. Without the camera, the same order drove towards them. The wheels were pretend ones | People who walk in front of the driving robot. How often it misses someone |
 | On the TX2: all small tests, 66 of 66 | |
