@@ -15,24 +15,38 @@ inline void delay(int ms) {
   } while (millis() < end);
 }
 
+void onOrder(const char* line) {
+  int pin, level;
+  double metres;
+  if (sscanf(line, "enc %d %d", &pin, &level) == 2) {
+    counted[0] = pin;
+    counted[1] = level;
+    return;                                         // too many of these to print
+  }
+  if (sscanf(line, "pin %d %d", &pin, &level) == 2) levels[pin] = level;
+  if (sscanf(line, "sonar %d %lf", &pin, &metres) == 2) echoes[pin] = metres;
+  if (sscanf(line, "i2c %d", &level) == 1) i2cWorks = level;
+  printf("%u did %s\n", millis(), line);
+  fflush(stdout);
+}
+
 int main() {
   setup();
   fcntl(0, F_SETFL, O_NONBLOCK);
-  char text[200];
+  char text[200], line[100];
+  size_t length = 0;
   while (true) {
     loop();
-    ssize_t size = ::read(0, text, sizeof text - 1);
+    ssize_t size = ::read(0, text, sizeof text);
     if (size == 0) return 0;                        // the test has ended
-    if (size < 0) continue;
-    text[size] = 0;
-    for (char* line = strtok(text, "\n"); line; line = strtok(nullptr, "\n")) {
-      int pin, level;
-      double metres;
-      if (sscanf(line, "pin %d %d", &pin, &level) == 2) levels[pin] = level;
-      if (sscanf(line, "sonar %d %lf", &pin, &metres) == 2) echoes[pin] = metres;
-      if (sscanf(line, "i2c %d", &level) == 1) i2cWorks = level;
-      printf("%u did %s\n", millis(), line);
-      fflush(stdout);
+    for (ssize_t i = 0; i < size; i++) {
+      if (text[i] != '\n') {
+        if (length < sizeof line - 1) line[length++] = text[i];
+        continue;
+      }
+      line[length] = 0;
+      length = 0;
+      onOrder(line);
     }
   }
 }

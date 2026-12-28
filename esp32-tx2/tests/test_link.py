@@ -55,29 +55,63 @@ class Board:
         return [at for at, what, rest in self.log if [what, *rest][:len(wanted)] == list(wanted)][-1]
 
 
+class Rolling(threading.Thread):
+    """Two pretend wheels on the pretend board: motors with weight, and encoders that count."""
+
+    def __init__(self, board, full_speed=(1.3, 1.2)):
+        super().__init__(daemon=True)
+        self.board, self.full_speed = board, list(full_speed)     # the left motor is a bit stronger
+        self.speed, self.metres, self.free, self.wired = [0.0, 0.0], [0.0, 0.0], [True, True], [True, True]
+        self.counted, self.running = [0.0, 0.0], True
+        self.start()
+
+    def run(self):
+        while self.running:
+            for i, (power, direction) in enumerate(((LEFT_A, LEFT_B), (RIGHT_A, RIGHT_B))):
+                wanted = self.board.outputs.get(power, 0) / 1023 * self.full_speed[i]
+                wanted = -wanted if self.board.outputs.get(direction, 0) else wanted
+                self.speed[i] = self.speed[i] + 0.05 * (wanted - self.speed[i]) if self.free[i] else 0.0
+                self.metres[i] += self.speed[i] * 0.01
+                if self.wired[i]:
+                    self.counted[i] += self.speed[i] * 0.01 / (math.pi * 0.26) * 4000
+            try:
+                self.board.do('enc {} {}'.format(*map(int, self.counted)))
+            except (OSError, ValueError):
+                return
+            time.sleep(0.01)
+
+
 @pytest.fixture(scope='session')
 def programs(tmp_path_factory):
-    """Build the ESP32 program once for each kind of motor driver."""
+    """
+    Build the ESP32 program three times.
+
+    Once for each kind of motor driver, with all sensors but the encoders, and driving back allowed.
+    "robot" is like the real robot: the Cytron driver, encoders, and never back.
+    """
     built = {}
-    for motors in ('MOTORS_TWO_PWM', 'MOTORS_PWM_DIR'):
-        folder = tmp_path_factory.mktemp(motors)
-        for name in os.listdir(SKETCH):
-            with open(os.path.join(SKETCH, name)) as file:
+    for name, motors in (('two_pwm', 'MOTORS_TWO_PWM'), ('pwm_dir', 'MOTORS_PWM_DIR'), ('robot', 'MOTORS_PWM_DIR')):
+        folder = tmp_path_factory.mktemp(name)
+        for file_name in os.listdir(SKETCH):
+            with open(os.path.join(SKETCH, file_name)) as file:
                 text = file.read()
-            if name == 'config.h':
+            if file_name == 'config.h':
                 text = re.sub(r'(#define HAVE_\w+ +)0', r'\g<1>1', text)
                 text = re.sub(r'#define MOTORS MOTORS_\w+', '#define MOTORS ' + motors, text)
-            (folder / name).write_text(text)
-        built[motors] = str(folder / 'board')
+                if name != 'robot':
+                    text = re.sub(r'(#define HAVE_ENCODERS +)1', r'\g<1>0', text)
+                    text = text.replace('MAY_DRIVE_BACK = false', 'MAY_DRIVE_BACK = true')
+            (folder / file_name).write_text(text)
+        built[name] = str(folder / 'board')
         subprocess.check_call([
             'g++', '-std=gnu++2a', '-Wall', '-I', str(folder), '-I', HERE + '/fake_board',
-            HERE + '/fake_board/main.cpp', '-o', built[motors], '-lutil'])
+            HERE + '/fake_board/main.cpp', '-o', built[name], '-lutil'])
     return built
 
 
 @pytest.fixture
 def board(programs):
-    made = Board(programs['MOTORS_TWO_PWM'])
+    made = Board(programs['two_pwm'])
     yield made
     made.process.stdin.close()
     made.process.wait(2)
@@ -269,7 +303,7 @@ def test_lid_opens_while_it_drives(board, link):
 
 
 def test_missing_lid_switch_counts_as_open(programs):
-    board = Board(programs['MOTORS_TWO_PWM'], lid=False)
+    board = Board(programs['two_pwm'], lid=False)
     link = Esp32Link(board.port)
     run(link, 0.5)
     link.set_box(False)
@@ -319,7 +353,7 @@ def test_the_cable_comes_back(programs, board, link):
     board.process.wait()
     run(link, 0.3)
     assert not link.connected and link.status is None and link.bumper is None
-    second = Board(programs['MOTORS_TWO_PWM'])
+    second = Board(programs['two_pwm'])
     link.wanted_port = second.port
     run(link, 3.5)
     assert link.connected and link.status == 'ok'
@@ -327,7 +361,7 @@ def test_the_cable_comes_back(programs, board, link):
 
 
 def test_direction_driver(programs):
-    board = Board(programs['MOTORS_PWM_DIR'])
+    board = Board(programs['pwm_dir'])
     link = Esp32Link(board.port)
     run(link, 1.3)
     run(link, 0.6, (0.2, 0.0))
@@ -338,3 +372,72 @@ def test_direction_driver(programs):
     time.sleep(0.6)
     assert board.outputs[LEFT_A] == board.outputs[RIGHT_A] == 0
     board.process.stdin.close()
+
+
+@pytest.fixture
+def robot(programs):
+    """Return (board, link, wheels) of a board that is wired like the real robot."""
+    made = Board(programs['robot'])
+    wheels, connection = Rolling(made), Esp32Link(made.port)
+    run(connection, 1.3)
+    yield made, connection, wheels
+    wheels.running = False
+    wheels.join()
+    connection.close()
+    made.process.stdin.close()
+    made.process.wait(2)
+
+
+def test_encoders_keep_the_speed(robot):
+    board, link, wheels = robot
+    run(link, 2.5, (0.2, 0.0))
+    assert wheels.speed == pytest.approx([0.2, 0.2], abs=0.02)      # although one motor is stronger
+    assert link.status == 'ok'
+    assert link.wheels[:2] == pytest.approx(wheels.metres, abs=0.03) and link.wheels[2] == 0.6
+    run(link, 0.7)
+    assert not moving(board) and board.outputs[LEFT_A] == board.outputs[RIGHT_A] == 0
+
+
+def test_no_wheel_is_faster_than_the_limit(robot):
+    board, link, wheels = robot
+    fastest = 0.0
+    for _ in range(40):         # ahead and to the left at once: the right wheel has the longer way
+        run(link, 0.05, (0.3, 1.0))
+        fastest = max(fastest, *wheels.speed)
+    assert 0.27 < wheels.speed[1] < 0.33 and fastest < 0.36
+    assert wheels.speed[0] == pytest.approx(0.0, abs=0.03)          # and still the same curve
+    assert link.status == 'ok'
+
+
+@pytest.mark.parametrize('broken', ['wheel', 'wire'])
+def test_a_stuck_wheel_stops_both(robot, broken):
+    board, link, wheels = robot
+    run(link, 1.0, (0.2, 0.0))
+    (wheels.free if broken == 'wheel' else wheels.wired)[0] = False
+    began = time.monotonic()
+    while moving(board) and time.monotonic() - began < 3:
+        run(link, 0.05, (0.2, 0.0))
+        assert max(board.outputs[LEFT_A], board.outputs[RIGHT_A]) <= 0.31 * 1023    # MAX_POWER
+    assert 0.4 < time.monotonic() - began < 0.9
+    run(link, 1.5, (0.2, 0.0))      # it doesn't try again by itself
+    assert not moving(board) and link.status == 'wheels stuck'
+    wheels.free[0] = wheels.wired[0] = True
+    run(link, 0.3)
+    run(link, 1.0, (0.2, 0.0))
+    assert moving(board) and link.status == 'ok'
+
+
+def test_a_wheel_that_runs_away(robot):
+    board, link, wheels = robot
+    run(link, 0.5, (0.2, 0.0))
+    wheels.full_speed[1] = 9.0
+    run(link, 0.6, (0.2, 0.0))
+    assert not moving(board) and link.status == 'too fast'
+
+
+def test_the_real_robot_never_drives_back(robot):
+    board, link, wheels = robot
+    run(link, 1.0, (-0.3, 0.0))
+    assert not moving(board) and link.status == 'ok'
+    run(link, 1.5, (0.0, 0.6))      # but it may turn on the spot
+    assert wheels.speed == pytest.approx([-0.18, 0.18], abs=0.03)

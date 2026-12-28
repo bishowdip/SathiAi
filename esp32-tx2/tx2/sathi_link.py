@@ -76,6 +76,7 @@ class Esp32Link:
         self.edges = dict.fromkeys(CORNERS)     # True: no floor there
         self.sonar = dict.fromkeys(SIDES)       # metres, or inf: nothing there
         self.gyro = None            # pull x, y, z in m/s2, turning x, y, z in rad/s
+        self.wheels = None          # metres rolled left and right, and metres between the wheels
         self.box_open = None        # False only when the lid is closed and the lock is shut
 
     @property
@@ -141,6 +142,8 @@ class Esp32Link:
                 self.sonar = dict(zip(SIDES, [distance(value) for value in values]))
             elif kind == 'G':
                 self.gyro = [float(value) for value in values]
+            elif kind == 'O':
+                self.wheels = [float(value) for value in values]
             elif kind == 'L':
                 self.box_open = known(values[0])
             elif kind == 'H':       # the ESP32 has just started
@@ -259,6 +262,8 @@ def describe(link):
         parts.append('cm: ' + ' '.join(
             '?' if value is None else '-' if math.isinf(value) else '{:.0f}'.format(value * 100)
             for value in (link.sonar[side] for side in SIDES)))
+    if link.wheels:
+        parts.append('rolled: {:.2f} {:.2f} m'.format(*link.wheels[:2]))
     if link.gyro:
         parts.append('pull: ' + ' '.join('{:.1f}'.format(value) for value in link.gyro[:3]))
     if link.box_open is not None:

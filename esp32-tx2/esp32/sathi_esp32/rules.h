@@ -11,7 +11,8 @@
 
 const float PERIOD = 0.02;              // seconds between two motor commands
 const uint32_t COMMAND_TIMEOUT = 200;   // ms without a command before the motors stop
-const float TOP_SPEED = 0.3;            // m/s. From here it stops in 0.2 s
+const float TOP_SPEED = 0.3;            // m/s, for the robot and for each wheel. From here it stops in 0.2 s
+const float TOO_FAST_SPEED = 0.42;      // m/s: a wheel that really turns this fast is out of control
 const float TOP_TURN = 1.0;             // rad/s
 const float SLOW = 0.1;                 // m/s, to move away from a danger
 const float SPEED_UP = 0.5, BRAKE = 1.5;            // m/s per second
@@ -25,13 +26,15 @@ const float NOTHING_THERE = -1;         // it heard no echo
 const float NO_ANSWER = -2;             // it does not work, or a wire is loose
 
 // Reasons to hold the motors
-enum Hold : uint8_t {
+enum Hold : uint16_t {
   NO_COMMAND = 1, BUMPER = 2, FRONT_EDGE = 4, REAR_EDGE = 8,
-  NEAR = 16, SONAR_SILENT = 32, BOX_OPEN = 64
+  NEAR = 16, SONAR_SILENT = 32, BOX_OPEN = 64,
+  WHEELS_STUCK = 128, TOO_FAST = 256
 };
 // These stay until the danger is gone AND a speed of 0 has come
-const uint8_t STAYS = NO_COMMAND | BUMPER | FRONT_EDGE | REAR_EDGE;
-const uint8_t NOT_AHEAD = BUMPER | FRONT_EDGE | NEAR | SONAR_SILENT;
+const uint16_t STAYS = NO_COMMAND | BUMPER | FRONT_EDGE | REAR_EDGE | WHEELS_STUCK | TOO_FAST;
+const uint16_t STAND_STILL = NO_COMMAND | BOX_OPEN | WHEELS_STUCK | TOO_FAST;
+const uint16_t NOT_AHEAD = BUMPER | FRONT_EDGE | NEAR | SONAR_SILENT;
 
 inline float limit(float value, float low, float high) {
   return value < low ? low : value > high ? high : value;
@@ -46,8 +49,8 @@ struct Motion {
 };
 
 // The speeds that the motors may have, for these reasons to hold
-inline Motion allowed(Motion wanted, uint8_t holds) {
-  if (holds & (NO_COMMAND | BOX_OPEN)) return {0, 0};
+inline Motion allowed(Motion wanted, uint16_t holds) {
+  if (holds & STAND_STILL) return {0, 0};
   if (holds) {
     float fastest = (holds & NOT_AHEAD) ? 0 : SLOW;
     float slowest = (holds & REAR_EDGE) ? 0 : -SLOW;
@@ -77,6 +80,60 @@ inline float wheelPower(float speed, float fullSpeed, float minPower, float maxP
   return copysignf(limit(power, 0, maxPower), speed);
 }
 
+struct Wheels {
+  float left, right;    // m/s
+};
+
+// The speed of each wheel. If one would be faster than TOP_SPEED, both get slower,
+// so the robot still drives the same curve
+inline Wheels wheelSpeeds(Motion motion, float wheelsApart) {
+  float side = motion.turning * wheelsApart / 2;
+  float fastest = fabsf(motion.forward) + fabsf(side);
+  float part = fastest > TOP_SPEED ? TOP_SPEED / fastest : 1;
+  return {(motion.forward - side) * part, (motion.forward + side) * part};
+}
+
+// Measures one wheel, keeps it at its speed, and notices when it is stuck
+class Wheel {
+ public:
+  // Call this every PERIOD with the metres that the encoder has counted
+  void measure(float metres) {
+    speed_ = (metres - old_[at_]) / (PERIOD * STEPS);
+    if (steps_ < STEPS) {               // not enough to know a speed yet
+      steps_++;
+      speed_ = 0;
+    }
+    old_[at_] = metres;
+    at_ = (at_ + 1) % STEPS;
+  }
+  float speed() const { return speed_; }
+
+  // The power for this wheel: a first guess, corrected by what the encoder says
+  float power(float wanted, float guess, float maxPower) {
+    if (wanted == 0) {
+      extra_ = 0;
+      return 0;
+    }
+    float missing = wanted - speed_;
+    extra_ = limit(extra_ + 3 * missing * PERIOD, -maxPower, maxPower);
+    float power = guess + 0.5f * missing + extra_;
+    return wanted > 0 ? limit(power, 0, maxPower) : limit(power, -maxPower, 0);
+  }
+
+  // True after it should have turned for this long, but didn't, or turned the wrong way
+  bool stuck(float wanted, uint32_t now, uint32_t time) {
+    bool turns = wanted > 0 ? speed_ > 0.01f : speed_ < -0.01f;
+    if (fabsf(wanted) < 0.03f || turns) since_ = now;
+    return now - since_ >= time;
+  }
+
+ private:
+  static const int STEPS = 5;           // 0.1 s
+  float old_[STEPS] = {}, speed_ = 0, extra_ = 0;
+  int at_ = 0, steps_ = 0;
+  uint32_t since_ = 0;
+};
+
 // Remembers what is wrong, and decides how fast the robot may go
 class Guard {
  public:
@@ -88,10 +145,13 @@ class Guard {
   }
 
   // Tell it what the sensors feel: true = danger
-  void sense(uint8_t danger, bool on) {
+  void sense(uint16_t danger, bool on) {
     sensed_ = on ? sensed_ | danger : sensed_ & ~danger;
     if (on) stays_ |= danger & STAYS;
   }
+
+  // This robot has nothing at its back that could feel a danger
+  void neverBack() { mayBack_ = false; }
 
   // This robot has a box. It counts as open until lid() has found it shut
   void addBox() {
@@ -138,10 +198,11 @@ class Guard {
 
   // Call this every PERIOD. Returns the speed for the motors
   Motion update(uint32_t now) {
-    uint8_t active = dangers(now);
+    uint16_t active = dangers(now);
     stays_ |= active & STAYS;
-    uint8_t holds = active | stays_;
+    uint16_t holds = active | stays_;
     Motion goal = allowed(wanted_, holds);
+    if (!mayBack_ && goal.forward < 0) goal.forward = 0;
     if (holds & ~NO_COMMAND) {
       motion_.forward = cut(motion_.forward, goal.forward);
       motion_.turning = cut(motion_.turning, goal.turning);
@@ -156,11 +217,12 @@ class Guard {
   // "ok", or all reasons to hold the motors
   void status(uint32_t now, char* text, size_t size) const {
     static const char* const NAMES[] = {"no command", "bumper", "front edge", "rear edge",
-                                        "too close", "sonar silent", "box open"};
-    uint8_t active = dangers(now);
-    uint8_t holds = active | stays_;
+                                        "too close", "sonar silent", "box open", "wheels stuck",
+                                        "too fast"};
+    uint16_t active = dangers(now);
+    uint16_t holds = active | stays_;
     text[0] = 0;
-    for (int i = 0; i < 7; i++) {
+    for (int i = 0; i < 9; i++) {
       if (!(holds & (1 << i))) continue;
       const char* name = NAMES[i];
       if (i == 0 && !(active & NO_COMMAND)) name = "waiting for speed 0";
@@ -171,7 +233,7 @@ class Guard {
   }
 
  private:
-  uint8_t dangers(uint32_t now) const {
+  uint16_t dangers(uint32_t now) const {
     bool silent = !heard_ || now - commandTime_ > COMMAND_TIMEOUT;
     return sensed_ | (silent ? NO_COMMAND : 0);
   }
@@ -184,8 +246,9 @@ class Guard {
   Motion wanted_ = {0, 0}, motion_ = {0, 0};
   uint32_t commandTime_ = 0;
   bool heard_ = false;
-  uint8_t sensed_ = 0;
-  uint8_t stays_ = NO_COMMAND;
+  uint16_t sensed_ = 0;
+  uint16_t stays_ = NO_COMMAND;
+  bool mayBack_ = true;
   bool hasBox_ = false, shutIt_ = false, lidClosed_ = false;
   Lock lock_ = UNSURE;
   uint32_t lidTime_ = 0, lockTime_ = 0;

@@ -18,12 +18,14 @@ from std_srvs.srv import Trigger
 
 COMMAND_TIMEOUT = 0.5
 SENSOR_TIMEOUT = 1.0
-STOP_GAP, SLOW_GAP = 0.25, 0.70     # metres: stop when closer, slow down when closer
+# Metres: stop when closer, slow down when closer. The heavy real robot needs more
+STOP_GAP, SLOW_GAP = ROBOT.get('stop_gap', 0.25), ROBOT.get('slow_gap', 0.70)
 PATH = HALF_WIDTH + 0.04
 BEAM = 0.36                         # radians: half the ultrasonic beam, and a bit more
 TOO_TILTED = 0.26                   # radians, 15 degrees
 DANGERS = {'/bumper': 'bumper', '/edge/front_left': 'front edge', '/edge/front_right': 'front edge',
-           '/edge/rear_left': 'rear edge', '/edge/rear_right': 'rear edge', '/estop': 'red button'}
+           '/edge/rear_left': 'rear edge', '/edge/rear_right': 'rear edge', '/estop': 'red button',
+           '/wheels/fault': 'the wheels are stuck or too fast'}
 
 
 def speed_factor(gap):

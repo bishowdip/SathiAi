@@ -12,7 +12,7 @@ import hmac
 import json
 import math
 
-from delivery_robot.common import KEEP, run, STREET
+from delivery_robot.common import KEEP, REAL, run, STREET
 from delivery_robot.route import Streets
 from geometry_msgs.msg import PoseStamped
 from nav_msgs.msg import Path
@@ -139,6 +139,8 @@ class DeliveryNode(Node):
                 self.go_to_state('RESUMING', 'Checking that all is well.')
             return True, 'The robot tries to go on.'
         if do == 'back':
+            if REAL:
+                return False, 'The real robot can not drive backwards. Push it by hand.'
             if self.state != 'NEEDS_HELP' and self.state != 'EMERGENCY_STOP':
                 return False, 'Press Stop first.'
             self.do.publish(String(data='back'))

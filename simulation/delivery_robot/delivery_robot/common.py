@@ -1,5 +1,10 @@
-"""Small helpers that several programs share. The robot's sizes come from config/robot.yaml."""
+"""
+Small helpers that several programs share. The robot's sizes come from robot.yaml, the doors and
+paths from street.yaml. The simulation has them in config. The real robot has its own, in the
+folder that SATHI_CONFIG names.
+"""
 import math
+import os
 from pathlib import Path
 import signal
 
@@ -11,8 +16,12 @@ from rclpy.qos import DurabilityPolicy, QoSProfile
 import yaml
 
 SHARE = Path(get_package_share_directory('delivery_robot'))
-ROBOT = yaml.safe_load((SHARE / 'config/robot.yaml').read_text())
-STREET = yaml.safe_load((SHARE / 'config/street.yaml').read_text())
+REAL = 'SATHI_CONFIG' in os.environ
+CONFIG = Path(os.environ['SATHI_CONFIG']) if REAL else SHARE / 'config'
+ROBOT = yaml.safe_load((CONFIG / 'robot.yaml').read_text())
+STREET = {'doors': {}, 'nodes': {}, 'paths': [], 'crossings': []}
+if (CONFIG / 'street.yaml').exists():       # the real robot has none before its first map
+    STREET = yaml.safe_load((CONFIG / 'street.yaml').read_text())
 FRONT_X = ROBOT['bumper_front']
 REAR_X = ROBOT['rear_x'] - 0.01     # the lock sticks out a little
 HALF_WIDTH = ROBOT['half_width']
@@ -42,7 +51,7 @@ def seconds(stamp):
 def scan_points(scan):
     """Return what the lidar sees as rows of (x ahead, y left) of the robot, in metres."""
     ranges = np.array(scan.ranges)
-    angles = scan.angle_min + np.arange(len(ranges)) * scan.angle_increment
+    angles = scan.angle_min + np.arange(len(ranges)) * scan.angle_increment + ROBOT.get('laser_yaw', 0.0)
     good = np.isfinite(ranges) & (ranges >= max(scan.range_min, 0.05))
     ranges, angles = ranges[good], angles[good]
     points = np.stack([ROBOT['laser_x'] + ranges * np.cos(angles), ranges * np.sin(angles)], 1)

@@ -34,7 +34,7 @@ inline void driveMotors(float left, float right) {
 }
 
 #elif MOTORS == MOTORS_PWM_DIR
-const int PWM_FREQUENCY = 16000;    // Hz, too high to hear. The MDD10A allows up to 20000
+const int PWM_FREQUENCY = 16000;    // Hz, too high to hear. The Cytron boards allow up to 20000
 
 inline void startMotors() {
   for (int pin : {LEFT_A, RIGHT_A}) {

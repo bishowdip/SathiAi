@@ -26,6 +26,8 @@ Units: metres, seconds, radians. x is ahead, y is to the robot's own left, z is 
 | `/bumper` | `std_msgs/Bool` | 20 Hz | true: a crash sensor is pressed |
 | `/imu` | `sensor_msgs/Imu` | 20 Hz | Pull in m/s² (about +9.8 on z when level), turning in rad/s. No orientation. Frame `imu_link` |
 | `/box/unlocked` | `std_msgs/Bool` | 2 Hz, and at once on a change | false only when the lid switch says "closed" **and** the lock is shut. Otherwise true |
+| `/odom` | `nav_msgs/Odometry` | 20 Hz | Where the robot is since the start, by its wheels alone. Also as transform `odom` to `base_footprint`. Only with encoders |
+| `/wheels/fault` | `std_msgs/Bool` | 2 Hz, and at once on a change | true: a wheel is stuck or much too fast. New. The simulation doesn't send it |
 | `/board/status` | `std_msgs/String` | 2 Hz, and at once on a change | `ok`, or why the motors are held |
 
 A sensor that is not wired or does not answer sends **nothing**. Silence means "I don't know", not "all is well".
@@ -39,7 +41,6 @@ A robot without a wired box (`HAVE_BOX` is 0) sends no `/box/unlocked`. A delive
 
 | Topic | Type | Why it is missing |
 | --- | --- | --- |
-| `/odom` | `nav_msgs/Odometry` | The motors have no encoders yet. The simulation should give it, because Nav2 needs it |
 | `/battery` | `sensor_msgs/BatteryState` | No battery and no wire to measure it |
 | `/estop` | `std_msgs/Bool` | No red button yet |
 | `/beep` | `std_msgs/UInt8` | The buzzer needs a transistor |
@@ -57,11 +58,14 @@ A robot without a wired box (`HAVE_BOX` is 0) sends no `/box/unlocked`. A delive
 | The box is not surely shut | Holds the motors at 0. Status: `box open` |
 | Asked to lock | Waits until the lid has been closed for 0.3 s, shuts the lock, waits 0.5 s more, and only then frees the motors |
 | The lid opens while the box is locked | Cuts the motors at once. It needs a new `/box/unlock` false after the lid is closed |
+| A wheel gets power but doesn't turn for 0.5 s, or turns the wrong way | Cuts both motors. Status: `wheels stuck`. Only with encoders |
+| A wheel really turns faster than 0.42 m/s | Cuts both motors. Status: `too fast`. Only with encoders |
+| Asked to drive back | Stands still, unless `MAY_DRIVE_BACK` is true. This also counts for the "straight back" above |
 | Asked to unlock while it drives | Refuses. The lock stays shut |
 
-After `no command`, `bumper`, `front edge` or `rear edge`, the ESP32 stays careful until the danger is gone
+After `no command`, `bumper`, `front edge`, `rear edge`, `wheels stuck` or `too fast`, the ESP32 stays careful until the danger is gone
 **and** one `/cmd_vel` with speed 0 has come. Until then the status can be `waiting for speed 0`. So the robot never starts again by surprise.
 This rule is new. The old virtual ESP32 does not have it.
 
-Limits: 0.3 m/s ahead and back, 1.0 rad/s turning. Speeding up 0.5 m/s², braking 1.5 m/s².
+Limits: 0.3 m/s for the robot and for each wheel, 1.0 rad/s turning. If a wheel would be faster, both get slower and the curve stays the same. Speeding up 0.5 m/s², braking 1.5 m/s².
 Turning: 2.0 rad/s² up, 4.0 rad/s² down.

@@ -1,0 +1,23 @@
+# Sizes of the real robot, in metres. The only place to change them on the TX2.
+# (Wheel size, distance between the wheels and encoder counts are in the ESP32's config.h.)
+#
+# x is ahead, y is to the robot's own left. Zero is on the floor, in the middle between the two back wheels.
+#
+# GUESS = seen in the photos only. Measure it with a tape, change the number, start again.
+
+rear_x: -0.13           # GUESS: from the middle of the back wheels to the very back of the robot. With a minus
+front_x: 0.50           # GUESS: from the middle of the back wheels to the front of the steel box
+bumper_front: 0.55      # GUESS: ... and to the very front, with the bumper
+half_width: 0.36        # GUESS: half of the full width, with the wheels
+
+laser_x: 0.35           # GUESS: from the middle of the back wheels to the middle of the lidar. It must be in the middle of the width
+laser_yaw: 0.0          # radians. Stand 1 m in front of the robot. If the blue dots show you behind it, write 3.1416.
+                        # At its left: -1.5708. At its right: 1.5708
+sonar_x: 0.52           # GUESS: from the middle of the back wheels to the ultrasonic sensors
+camera_x: 0.52          # for later
+
+top_speed: 0.3          # m/s. The ESP32 never drives faster, whatever stands here
+top_turn: 1.0           # rad/s
+stop_gap: 0.5           # it stops when something in front is nearer than this
+slow_gap: 1.5           # it slows down when something in front is nearer than this
+keep_away: 0.10         # it drives past things with at least this much room

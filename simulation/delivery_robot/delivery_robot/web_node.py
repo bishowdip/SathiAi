@@ -6,14 +6,21 @@ http://localhost:6081/order  the customer's phone
 http://localhost:6081/shop   the shop: load, send, watch, stop, help
 
 Each order gets a long secret link. Only the phone with this link can open the box.
+
+On the real robot every phone in the Wi-Fi can reach these pages. So the shop's page needs a key
+there: SATHI_SHOP_KEY. Open it once as /shop?key=..., then the browser remembers it.
 """
+import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 import secrets
 import threading
+from urllib.parse import quote
 
 import cv2
-from delivery_robot.common import KEEP, run, scan_points, SHARE, STREET, to_floor
+from delivery_robot.common import (
+    FRONT_X, HALF_WIDTH, KEEP, REAL, REAR_X, run, scan_points, SHARE, STREET, to_floor)
 from delivery_robot.delivery_node import fingerprint
 from geometry_msgs.msg import PoseArray, PoseStamped
 from nav_msgs.msg import OccupancyGrid, Path
@@ -24,7 +31,10 @@ from sensor_msgs.msg import LaserScan
 from std_msgs.msg import Float32, String
 
 PORT = 6081
+SHOP_KEY = os.environ.get('SATHI_SHOP_KEY', '')
 PAGES = {'/': 'index.html', '/order': 'order.html', '/shop': 'shop.html'}
+if REAL:        # no Gazebo there
+    PAGES['/'] = 'order.html'
 SHOP_WISHES = ('go', 'stop', 'continue', 'back', 'home')
 STREET_WISHES = ('barrier_on', 'barrier_off', 'person')
 
@@ -106,7 +116,7 @@ class WebNode(Node):
             return self.ask(do=path[5:], token=body.get('token'))
         if path == '/api/shop' and body.get('do') in SHOP_WISHES:
             return self.ask(do=body['do'])
-        if path == '/api/street' and body.get('do') in STREET_WISHES:
+        if path == '/api/street' and not REAL and body.get('do') in STREET_WISHES:
             self.street.publish(String(data=body['do']))
             return {'ok': True, 'text': 'Done.'}
         return None
@@ -140,8 +150,23 @@ class Handler(BaseHTTPRequestHandler):
     def json(self, data, code=200):
         self.reply(code, 'application/json', json.dumps(data).encode())
 
+    def is_shop(self):
+        """Return True if this browser has shown the shop's key. The simulation needs none."""
+        if not REAL:
+            return True
+        cookies = dict(c.strip().partition('=')[::2] for c in self.headers.get('Cookie', '').split(';'))
+        return bool(SHOP_KEY) and hmac.compare_digest(cookies.get('shop', '').encode(), SHOP_KEY.encode())
+
     def do_GET(self):
-        node, path = self.node, self.path.partition('?')[0]
+        node, (path, _, query) = self.node, self.path.partition('?')
+        if REAL and path == '/shop' and query.startswith('key='):
+            self.send_response(303)
+            self.send_header('Set-Cookie', f'shop={quote(query[4:])}; Path=/; HttpOnly; SameSite=Strict')
+            self.send_header('Location', '/shop')
+            self.send_header('Content-Length', '0')
+            return self.end_headers()
+        if path in ('/shop', '/api/state') and not self.is_shop():
+            return self.reply(403, 'text/plain; charset=utf-8', b'Only for the shop. Open the link with the key.')
         if path in PAGES or path.startswith('/o/'):
             page = PAGES.get(path, 'order.html')
             return self.reply(200, 'text/html; charset=utf-8', (SHARE / 'web' / page).read_bytes())
@@ -154,7 +179,8 @@ class Handler(BaseHTTPRequestHandler):
                 round(255 * float(c)) for c in d['colour'].split()]} for k, d in STREET['doors'].items()})
         if path == '/api/state':
             return self.json({**node.state, 'map': node.map_info, 'place': node.place, 'scan': node.scan,
-                              'people': node.people, 'route': node.route, 'fit': round(node.fit, 2)})
+                              'people': node.people, 'route': node.route, 'fit': round(node.fit, 2),
+                              'real': REAL, 'body': [REAR_X, FRONT_X, HALF_WIDTH]})
         if path.startswith('/api/order/'):
             view = node.customer_view(path[11:])
             return self.json(view or {}, 200 if view else 404)
@@ -164,6 +190,8 @@ class Handler(BaseHTTPRequestHandler):
         # Only our own pages may press the buttons: other sites can't send this type without asking first
         if self.headers.get('Content-Type') != 'application/json':
             return self.json({'ok': False, 'text': 'Send JSON.'}, 415)
+        if self.path in ('/api/shop', '/api/street') and not self.is_shop():
+            return self.json({'ok': False, 'text': 'Only for the shop.'}, 403)
         try:
             body = json.loads(self.rfile.read(min(int(self.headers.get('Content-Length', 0)), 5000)))
             answer = self.node.post(self.path, body)

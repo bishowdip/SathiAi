@@ -16,6 +16,7 @@
 #include <esp_system.h>
 #include <esp_task_wdt.h>
 #include "config.h"
+#include "encoders.h"
 #include "motors.h"
 #include "rules.h"
 
@@ -36,6 +37,7 @@ bool testDriving = false;
 bool bumped = false;
 bool noFloor[EDGES] = {};
 float sonar[SONARS] = {NOTHING_THERE, NOTHING_THERE, NOTHING_THERE};
+Wheel wheels[2];                        // left, right
 bool gyroWorks = false;
 float gyro[6] = {};                     // pull x, y, z in m/s2, turning x, y, z in rad/s
 
@@ -68,6 +70,12 @@ void sendTouch() {
   sendLine(line);
 }
 
+void sendWheels() {
+  char line[48];
+  snprintf(line, sizeof line, "O,%.4f,%.4f,%.3f", wheelMetres(0), wheelMetres(1), WHEELS_APART);
+  sendLine(line);
+}
+
 void sendStatus() {
   char reasons[120], line[140];
   guard.status(millis(), reasons, sizeof reasons);
@@ -96,6 +104,8 @@ void printPlainWords() {
       else Serial.printf("  | %s: %.0f cm", names[i], sonar[i] * 100);
     }
   }
+  if (HAVE_ENCODERS)
+    Serial.printf("  | wheels rolled: %.2f m left, %.2f m right", wheelMetres(0), wheelMetres(1));
   if (HAVE_GYRO) {
     if (gyroWorks) Serial.printf("  | pull: %.1f %.1f %.1f", gyro[0], gyro[1], gyro[2]);
     else Serial.print("  | gyro: NO ANSWER");
@@ -281,6 +291,28 @@ void readGyro() {
 
 // ---- Moving ----
 
+// Stuck or much too fast: tell the guard. It stops the motors from the next step on
+void watchWheels(Wheels wanted, uint32_t now) {
+  static uint32_t stuckAt = 0, fastAt = 0;
+  static bool wasStuck = false, wasFast = false;
+  for (int i = 0; i < 2; i++) {
+    wheels[i].measure(wheelMetres(i));
+    if (wheels[i].stuck(i ? wanted.right : wanted.left, now, STUCK_TIME)) {
+      wasStuck = true;
+      stuckAt = now;
+    }
+    if (fabsf(wheels[i].speed()) > TOO_FAST_SPEED) {
+      wasFast = true;
+      fastAt = now;
+    }
+  }
+  // Hold on to it for a second, so that the TX2 surely hears about it
+  if (now - stuckAt > 1000) wasStuck = false;
+  if (now - fastAt > 1000) wasFast = false;
+  guard.sense(WHEELS_STUCK, wasStuck);
+  guard.sense(TOO_FAST, wasFast);
+}
+
 void moveLock() {
   if (!HAVE_BOX || guard.lock() == UNSURE) return;      // no signal: the servo stays where it is
   int pulse = guard.lock() == OPEN ? OPEN_PULSE : LOCKED_PULSE;
@@ -293,10 +325,15 @@ void drive() {
     if ((int32_t)(testUntil - now) > 0) guard.command({TEST_SPEED, 0}, now);
     else testDriving = false;           // no more commands: it stops by itself
   }
-  Motion speed = guard.update(now);
-  float side = speed.turning * WHEELS_APART / 2;
-  setMotors(wheelPower(speed.forward - side, FULL_SPEED, MIN_POWER, MAX_POWER),
-            wheelPower(speed.forward + side, FULL_SPEED, MIN_POWER, MAX_POWER));
+  Wheels speed = wheelSpeeds(guard.update(now), WHEELS_APART);
+  float left = wheelPower(speed.left, FULL_SPEED, MIN_POWER, MAX_POWER);
+  float right = wheelPower(speed.right, FULL_SPEED, MIN_POWER, MAX_POWER);
+  if (HAVE_ENCODERS) {
+    watchWheels(speed, now);
+    left = wheels[0].power(speed.left, left, MAX_POWER);
+    right = wheels[1].power(speed.right, right, MAX_POWER);
+  }
+  setMotors(left, right);
   moveLock();
 
   // Tell the TX2 at once when the reasons change
@@ -316,6 +353,8 @@ void setup() {
   Serial.setTxBufferSize(1024);
   Serial.begin(115200);
 
+  if (!MAY_DRIVE_BACK) guard.neverBack();
+  if (HAVE_ENCODERS) startEncoders();
   if (HAVE_BUMPER) pinMode(BUMPER_PIN, INPUT_PULLUP);
   if (HAVE_EDGES)                       // a loose wire reads as "no floor"
     for (int pin : EDGE_PINS) pinMode(pin, INPUT_PULLUP);
@@ -354,7 +393,10 @@ void loop() {
   readSerial();
   if (touch.now()) readTouch();
   if (motors.now()) drive();
-  if (report.now()) sendTouch();
+  if (report.now()) {
+    sendTouch();
+    if (HAVE_ENCODERS) sendWheels();
+  }
   if (HAVE_SONARS && sonars.now()) readSonars();
   if (HAVE_GYRO && gyros.now()) readGyro();
   if (status.now()) sendStatus();
