@@ -10,7 +10,7 @@ Change this page in the same pull request as your work, so that it always tells 
 - [The plan](delivery-robot.md): what we build, the parts, the tests and the order of work
 - The Jetson TX2 is set up. It runs JetPack 4.3, sees its own small camera, and answers over the network
 - The whole delivery runs [in the simulation](simulation/README.md), there and back, for each of the three doors
-- The box opens from the phone that ordered. This replaces the plan's PIN
+- The box opens from the phone that ordered, and only at the door
 - [The ESP32's program and its link to the TX2](esp32-tx2/README.md) pass 33 tests on a pretend board
 - Wiring guides [with pictures](wiring-guide/README.md) and [in 3D](wiring-3d/index.html), in Nepali
 
@@ -40,7 +40,7 @@ Write your name in the last column when you take one.
 | Branch | Work | State | Who |
 | --- | --- | --- | --- |
 | `street-world` | A simulated street with a shop, doors, a crossing and people | Works in the simulation | Arbaz, in `arbaz` |
-| `parcel-box` | Box, lock, lid switch and PIN | Works in the simulation, with the phone instead of a PIN. Next: the real box | Arbaz, in `arbaz` |
+| `parcel-box` | Box, lock, lid switch, and unlocking from the phone | Works in the simulation. Next: the real box | Arbaz, in `arbaz` |
 | `order-page` | Pages for customer, sender and operator | Works on the simulation's own computer. Next: open it from a real phone | Arbaz, in `arbaz` |
 | `esp32-program` | The real ESP32's program | Written, tested on a pretend board. Next: the real board | Arbaz, in `arbaz` |
 | `tx2-setup` | A newer Docker and ROS 2 Humble on the TX2, then the LiDAR | Begun | |

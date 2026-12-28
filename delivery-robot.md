@@ -7,9 +7,9 @@ The group and the lecturer still have to agree to this plan. Numbers in brackets
 
 ## 1. In short
 
-We build a small robot that brings a parcel to a door by itself. You order on a web page and get a PIN.
-The robot drives there on its own map, waits for people on the way, and opens its box only for the right
-PIN. Then it drives home.
+We build a small robot that brings a parcel to a door by itself. You order with your phone. The robot
+drives there on its own map, and waits for people on the way. When it stands at your door, you tap *Unlock
+the box* on the same phone. You take your parcel, and the robot drives home.
 
 It thinks in the same steps as Yandex's robot, but it is much smaller:
 
@@ -41,7 +41,7 @@ deliveries in that year alone [3].
 | Expect what people do | Works out where each person and car may go next [2] | Slows down near people, stops, and waits until the way is free |
 | Drive | Plans the next 20 m, then steers for a point ahead on that path [2] | Our driving program does this already, with up to 1.5 m |
 | Stop in time | Nine ultrasonic sensors are there only for safety [1] | `safety_node` and the ESP32's rules. Both work in the simulation |
-| Guard the parcel | The box is locked. It opens only from the app, and only for the recipient [1] | A servo as the lock, a switch at the lid, and the PIN |
+| Guard the parcel | The box is locked. It opens only from the app, and only for the recipient [1] | A servo as the lock, a switch at the lid, and an unlock button on the customer's phone |
 | Get help | It calls an operator when something unusual happens [4] | A page for the operator: watch, stop, take over |
 
 Two of their troubles will be ours too. Children, pigeons and dogs stop their robots most often [4]. And
@@ -49,12 +49,16 @@ the robot can lose its place where everything looks alike [2], as in a corridor 
 
 ## 3. What we promise
 
-1. Order on a web page, choose one of three doors, and get a PIN.
+1. Order on a web page with the phone, and choose one of three doors.
 2. Drive there alone, on the robot's own map, and stop within 30 cm of the door's mark.
 3. Go round things in the way. Wait for people. Cross the marked crossing only when it is free.
-4. Open the box only at the door, and only for the right PIN.
+4. Open the box only at the door, and only from the phone that ordered.
 5. Bring the parcel back if nobody comes within 5 minutes.
 6. Ask the operator for help when it is stuck, instead of guessing.
+
+**How the phone opens the box.** Each order gets a secret link, and only the phone that ordered has it. The
+unlock button appears when the robot stands at the door. After the delivery, the link can't open the box any
+more.
 
 **Only if there is time:** an outdoor yard, two robots that share the orders, a face with lights and sounds.
 The two robots would suit our module well: each says how long it needs, and the faster one gets the order.
@@ -100,7 +104,7 @@ The new programs get a package of their own, `delivery_robot`.
 
 | Agent | It decides | Starts from |
 | --- | --- | --- |
-| Order | Which order is next, and its PIN | New |
+| Order | Which order is next, and which phone it belongs to | New |
 | Route | The cheapest way, and another one if that is blocked | New: A* on our paths |
 | Place | Where the robot is, and whether it is sure | AMCL, plus our own check |
 | Driving | How to steer and how fast, for the next metres | `follow_node.py` |
@@ -119,7 +123,7 @@ stateDiagram-v2
   DRIVING --> NEEDS_HELP: blocked for 30 s, or unsure of its place
   NEEDS_HELP --> DRIVING: the operator clears it
   DRIVING --> ARRIVED: at the door
-  ARRIVED --> OPEN: right PIN
+  ARRIVED --> OPEN: unlocked from the phone
   OPEN --> RETURNING: lid closed
   ARRIVED --> RETURNING: nobody came in 5 minutes
   RETURNING --> WAITING: home
@@ -147,7 +151,7 @@ Rules that no agent may break:
 | `map-and-place` | Make the map, then find the robot's place on it | It is less than 10 cm off in 20 places | No |
 | `route-and-drive` | Paths, doors, A*, driving along the path | 18 of 20 drives end within 30 cm of the door's mark | No |
 | `people-and-crossing` | Wait for people, and cross only when it is free | It touches nobody in 20 tries | No |
-| `parcel-box` | Box, lock, lid switch and PIN | It opens for the right PIN only, and never while driving | Later |
+| `parcel-box` | Box, lock, lid switch, and unlocking from the phone | It opens only from the phone that ordered, and never while driving | Later |
 | `order-page` | Pages for customer, sender and operator | An order from a phone reaches the robot | No |
 | `delivery-manager` | The states of section 6 | A whole delivery runs by itself, there and back | No |
 | `esp32-program` | The real ESP32's program | The wheels stop within 0.5 s, 10 of 10 times, when the cable is pulled | Yes |
@@ -176,7 +180,7 @@ The targets are our own. A student robot with a Raspberry Pi 4 and an RPLIDAR A1
 | --- | --- | --- |
 | Whole delivery | 20 orders to three doors, in random order | 18 parcels handed over, and the robot is home again |
 | Right place | Measure from the door's mark, 20 times | Within 30 cm |
-| Lid | 20 right PINs, 20 wrong ones, 10 tries while driving | Opens 20 times, and never for the rest |
+| Unlocking | 20 times from the phone that ordered, 20 times from another one, 10 times while it drives | Opens the first 20 times, and never for the rest |
 | People | Someone steps in front of it, 20 times | Touches nobody, and goes on afterwards |
 | Crossing | 20 times, with something moving on it | Never drives in while it moves |
 | Blocked way | 10 times | Takes another way, or asks for help within 30 s |
@@ -195,7 +199,8 @@ Every run goes into a table, failures too.
 | Glass doors: the LiDAR looks through them | Test at one early. Put tape at the LiDAR's height, or choose another floor |
 | Things below or above the LiDAR's beam | Ultrasonic sensors, bumper, and slow driving |
 | Too heavy for its motors | Weigh everything first. Test with a full water bottle as the parcel |
-| Wi-Fi drops out | Map, driving and PIN work on the robot itself |
+| Wi-Fi drops out | Map and driving work on the robot itself. But the phone can't unlock the box without Wi-Fi. The robot waits 5 minutes, then it brings the parcel home |
+| The customer's phone is empty, or its page is closed | The link is the only key. The robot waits 5 minutes, then it brings the parcel home |
 | Too much work | Sections 3 and 7 come first. The extras can wait |
 
 We haven't checked Nepal's rules for such robots. In Russia, special rules limit them to 10 km/h where

@@ -6,8 +6,8 @@ Group 8 in the module ST6058CEM Intelligent Agents.
 You order on a web page. The robot drives to your door on its own map, waits for people on the way, and opens
 its box only when you unlock it from the phone that ordered.
 
-**The phone replaces the PIN.** The plan still speaks of a PIN. The simulation gives each order a secret link
-instead, and only that link can open the box.
+**The phone is the key.** Each order gets a secret link, and only the phone that ordered has it. At your door,
+you tap *Unlock the box* there.
 
 **Today the whole delivery runs in a simulation, and the ESP32's program is written. Nothing has run on the
 real robot yet.**
