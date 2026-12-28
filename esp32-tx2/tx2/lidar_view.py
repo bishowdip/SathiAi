@@ -71,12 +71,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         """Send the page, or the newest turn."""
         if self.path == '/':
-            kind, body = 'text/html; charset=utf-8', PAGE.read_bytes()
-        elif self.path == '/scan':
-            kind = 'application/json'
-            body = json.dumps({'text': self.view.text(), 'points': self.view.points}).encode()
-        else:
-            return self.send_error(404)
+            return self.reply('text/html; charset=utf-8', PAGE.read_bytes())
+        if self.path == '/scan':
+            return self.reply('application/json', json.dumps(
+                {'text': self.view.text(), 'points': self.view.points}).encode())
+        self.send_error(404)
+
+    def reply(self, kind, body):
         self.send_response(200)
         self.send_header('Content-Type', kind)
         self.send_header('Content-Length', str(len(body)))

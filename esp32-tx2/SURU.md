@@ -2,7 +2,7 @@
 
 Yo guide hamro TX2 ko lagi ho: JetPack 4.3, Ubuntu 18.04, Docker 18.09.7, 18 GB khali.
 
-**Step 1 ra Step 2 hamro asli TX2 ma chaleko chha (28 December 2026).** Asli ESP32 ra motor sanga ahile samma test bhayeko chhaina. Kunai step ma arkai kura dekhiyo bhane tyahi rokinuhos ra screen ko photo pathaunuhos.
+**Step 1, Step 2, Step 2b ra Step 2c hamro asli TX2 ma chaleko chha (28 December 2026).** Asli ESP32 ra motor sanga ahile samma test bhayeko chhaina. Kunai step ma arkai kura dekhiyo bhane tyahi rokinuhos ra screen ko photo pathaunuhos.
 
 ## Pahila yo padhnuhos
 
@@ -17,7 +17,7 @@ TX2 lai internet ma jodnuhos. Terminal kholera ek ek line garera chalaunuhos:
 ```
 sudo apt update
 sudo apt install git curl
-git clone -b arbaz https://github.com/bishowdip/SathiAi.git
+git clone -b bishowdip https://github.com/bishowdip/SathiAi.git
 cd SathiAi/esp32-tx2/tx2
 ```
 
@@ -44,6 +44,19 @@ RPLIDAR lai TX2 ko USB ma lagaunuhos. ESP32 chahidaina.
 ```
 
 Dekhieko link browser ma kholnuhos. Nilo thopla le kotha ko bhitta dekhauchha. Banda garna **Ctrl+C** thichnuhos.
+
+## Step 2c. Camera herne
+
+TX2 ko board ma aafnai sano camera chha. Aru kehi jodnu pardaina.
+
+```
+./robot.sh camera
+```
+
+Dekhieko link browser ma kholnuhos, ani camera ko agadi ubhinuhos: tapai ko waripari suntala rang ko box dekhinchha. Lidar pani jodeko chha bhane kati meter tadha ho, tyo pani lekhchha. Banda garna **Ctrl+C** thichnuhos.
+
+- Photo kahi pani save hudaina. Tara link hune jasle pani camera herna sakchha, tesaile link aru lai nadinuhos.
+- Picture ulto chha bhane `~/sathi/robot.yaml` ma `camera_upside_down: true` lekhnuhos.
 
 ## Step 3. ESP32 lai TX2 sanga jodne
 
@@ -144,5 +157,5 @@ Naya code lyauna: `./robot.sh stop`, ani `git pull`. Tapai ko naksa ra nap `~/sa
 
 ## Yo robot le ahile ke gardaina
 
-- Camera chhaina. Manchhe ra saman ma farak thaha paudaina: duitai agadi aaye rokinchha.
+- Camera le agadi matra herchha, ra kahile kahi manchhe nadekhna pani sakchha. Tesaile robot lai manchhe bhako thau ma eklai nachhodnuhos.
 - Sadak (road crossing) par gardaina. Bhitra ko koridor ma matra chalaunuhos.

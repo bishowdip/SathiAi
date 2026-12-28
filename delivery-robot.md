@@ -167,9 +167,10 @@ Five pieces can start at the same time, one for each of us: `street-world`, `par
 **The TX2 doesn't need to be erased for this.** It has JetPack 4.3 and Ubuntu 18.04. The programs for map,
 place and LiDAR exist ready-made for its processor, for ROS 2 Humble on Ubuntu 22.04 [12], and that system
 runs in a container. Docker made this easier in 20.10.10 [13], but it also runs with the TX2's old 18.09.7. We
-tried it on 28 December 2026: the LiDAR works, and with all programs running the TX2 is about 40 % busy.
-The TurtleBot 4, a robot for teaching, makes its maps and drives by itself with a Raspberry Pi 4 and an RPLIDAR
-A1 [7]. Only a fast YOLO on the TX2's graphics chip may need JetPack 4.6.
+tried it on 28 December 2026: the LiDAR and the camera work, and with all programs running the TX2 is about 70 %
+busy. YOLO looks at 3 pictures a second there, on the normal processor. That is enough at 0.3 m/s. A faster one
+on the graphics chip may need JetPack 4.6. The TurtleBot 4, a robot for teaching, makes its maps and drives by
+itself with a Raspberry Pi 4 and an RPLIDAR A1 [7].
 
 ## 8. Tests
 

@@ -3,7 +3,8 @@
 The ESP32 reads the sensors and drives the motors. The Jetson TX2 tells it how fast to go, over a USB cable.
 The ESP32 has the last word: it stops the motors by itself when the TX2 goes silent, a crash sensor is pressed or a wheel is stuck.
 
-**Nothing here has run on the real boards yet.** The ESP32's program and its link pass 40 tests on a pretend board.
+**The ESP32's program has not run on the real board yet.** It and its link pass 40 tests on a pretend board.
+The TX2's programs run on the real TX2, with the real lidar and camera: [what is tested there](TX2-HANDOFF.md#what-is-tested).
 With a pretend robot in a pretend corridor, the TX2's programs drew the map and delivered an order. See "What is tested" below.
 
 **Taking over the work on the TX2?** Read [TX2-HANDOFF.md](TX2-HANDOFF.md): the files, the settings, what is tested and what is left to do.
@@ -129,7 +130,7 @@ They count how far the back wheels have rolled. Without them, the robot can't dr
 | There it stopped for a closed way, a stuck wheel, an open lid, the crash sensor, a silent lidar and a killed program | The same with the real weight |
 | The lidar's driver compiles | The lidar itself |
 
-Still missing: battery volts, red button, buzzer and camera. So the real robot does not know people from things: it stops for both.
+Still missing: battery volts, red button and buzzer.
 The lock has no feedback wire, and a lid switch that is stuck at "closed" can't be noticed.
 While `HAVE_ENCODERS` is `0`, the ESP32 doesn't know the real speed, and can't notice a stuck wheel.
 
@@ -158,7 +159,7 @@ The first prototype uses the servo as its lock, because you already have it.
 | `link_node.py`, `sllidar_node` | Instead of Gazebo: sensors, `/odom`, motors, lidar |
 | `slam_toolbox`, `teach.py` | Only while you draw the map |
 | `map_server`, `amcl`, `place_node`, `drive_node`, `safety_node`, `delivery_node`, `web_node` | The same as in the simulation |
-| `people_node` | Not used, because there is no camera yet |
+| `camera_node.py` | Instead of `people_node`: the same, with the TX2's own camera |
 
 To run only the link: `python3 link_node.py --ros-args -p port:=/dev/ttyUSB0`
 

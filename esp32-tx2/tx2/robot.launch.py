@@ -5,6 +5,7 @@ mapping:=true   draw a new map while someone drives with the keyboard (teach.py)
 mapping:=false  drive orders on the finished map
 lidar:=         the lidar's port. Empty: don't start its driver (for tests)
 esp32:=         the ESP32's port
+camera:=true    look for people with the TX2's camera
 """
 import os
 from pathlib import Path
@@ -51,6 +52,9 @@ def everything(context):
     if option('mapping') == 'true':
         return actions + [Node(package='slam_toolbox', executable='async_slam_toolbox_node', name='slam_toolbox',
                                output='log', parameters=[settings('slam')])]
+    if option('camera') == 'true':      # nice: the programs that drive and stop come first
+        actions.append(Node(executable=str(HERE / 'camera_node.py'), output='screen', prefix='nice -n 5',
+                            exec_name='camera_node', respawn=True, respawn_delay=3.0))
     # Real wheels slip a little: AMCL must trust them less than the simulated ones
     slip = {f'alpha{i}': 0.2 for i in range(1, 5)}
     return actions + [
@@ -71,6 +75,7 @@ def generate_launch_description():
         DeclareLaunchArgument('mapping', default_value='false'),
         DeclareLaunchArgument('esp32', default_value=''),
         DeclareLaunchArgument('lidar', default_value=''),
+        DeclareLaunchArgument('camera', default_value='false'),
         DeclareLaunchArgument('wait_minutes', default_value='5'),
         SetEnvironmentVariable('FASTRTPS_DEFAULT_PROFILES_FILE', str(HERE / 'fastdds.xml')),
         OpaqueFunction(function=everything),

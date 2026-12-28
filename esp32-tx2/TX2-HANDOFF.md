@@ -3,7 +3,7 @@
 For bishowdip, and for anyone else who goes on from here. Updated: 28 December 2026.
 
 The ESP32's program and the TX2's programs are written, and they work together on a normal computer.
-**On the real TX2, the install, the lidar and all programs run** (28 December 2026), so far with a pretend ESP32.
+**On the real TX2, the install, the lidar, the camera and all programs run** (28 December 2026), so far with a pretend ESP32.
 The real ESP32, sensors and motors have not been tried yet.
 
 - [SURU.md](SURU.md): the same steps for a beginner, in Roman Nepali
@@ -57,6 +57,7 @@ Steps 1, 3 and 4 can go on at the same time. Nobody has to wait for the motors b
 | Docker | 18.09.7, already installed |
 | Main disk | 28 GB, 16 GB free after the install |
 | Lidar | RPLIDAR C1, firmware 1.02. It reports good health |
+| Camera | The one on the TX2's own board (OV5693). By its lens data, it sees about 68 degrees wide |
 
 - **Don't run `sudo apt upgrade`, and don't accept Ubuntu's offer to go to 20.04.** Both can break NVIDIA's system. `sudo apt update` and installing single packages are fine.
 - **Don't reflash it, and don't update Docker.** By our plan neither is needed. A reflash would erase everything on it.
@@ -64,12 +65,12 @@ Steps 1, 3 and 4 can go on at the same time. Nobody has to wait for the motors b
 
 ## Start here: no motors, no battery
 
-1. Get the code. The branch is `arbaz`, not `main`:
+1. Get the code. The branch is `bishowdip`, not `main`:
 
 ```
 sudo apt update
 sudo apt install git curl
-git clone -b arbaz https://github.com/bishowdip/SathiAi.git
+git clone -b bishowdip https://github.com/bishowdip/SathiAi.git
 cd SathiAi/esp32-tx2/tx2
 ```
 
@@ -98,6 +99,7 @@ You should see `motors: ok`. Hold **w**: the blue light on the ESP32 goes on. Le
 | `./robot.sh install` | Builds the Docker image `sathi-robot:1`. Once |
 | `./robot.sh esp32` | Tries the ESP32 with the keyboard |
 | `./robot.sh lidar` | Tries the lidar alone. Shows its picture in the browser |
+| `./robot.sh camera` | Tries the camera. The browser shows its live picture, with a box around each person |
 | `./robot.sh map` | You drive by hand. It draws the map and remembers the doors |
 | `./robot.sh start` | Drives orders. Prints the links of the order page and the shop page (port 6081) |
 | `./robot.sh stop` | Stops everything |
@@ -114,6 +116,10 @@ After `git pull`, stop and start again. The code is read fresh at each start. On
 | `inside.sh` | Runs in the container at each start: builds `simulation/delivery_robot`, finds the ports, starts the launch file |
 | `find_ports.py` | Finds out which USB port is the ESP32 and which is the lidar |
 | `lidar_view.py`, `lidar.html` | The lidar's picture in the browser, to test it alone |
+| `camera.py` | Takes the camera's pictures and keeps only the newest one. Without ROS |
+| `camera_node.py` | The simulation's `people_node`, with these pictures. Says where people stand (`/people`) |
+| `camera_view.py`, `camera.html` | The camera's picture in the browser, to test it |
+| `test_lidar_view.py`, `test_camera.py` | Small tests. They need no hardware and no ROS |
 | `robot.launch.py` | Starts all ROS programs, for mapping or for driving |
 | `sathi_link.py` | The cable to the ESP32, without ROS. Alone it is the keyboard test |
 | `link_node.py` | Carries the messages between the cable and the ROS topics, and works out `/odom` |
@@ -122,7 +128,7 @@ After `git pull`, stop and start again. The code is read fresh at each start. On
 | `config/robot.yaml` | The first copy of the robot's sizes. After `install` the one that counts is `~/sathi/robot.yaml` |
 
 The programs that decide are shared with the simulation, in `simulation/delivery_robot/delivery_robot/`:
-`place_node`, `drive_node`, `safety_node`, `delivery_node` and `web_node`. A change there changes both, so try it in Gazebo too.
+`place_node`, `drive_node`, `safety_node`, `people_node`, `delivery_node` and `web_node`. A change there changes both, so try it in Gazebo too.
 They know that they are on the real robot when `SATHI_CONFIG` is set.
 
 ## How the TX2 talks to the ESP32
@@ -141,6 +147,20 @@ drive_node -> /cmd_vel_raw -> safety_node -> /cmd_vel -> link_node -> USB -> ESP
 - `safety_node` needs the lidar **and** all three ultrasonic sensors. Without one of them it doesn't drive.
 - `delivery_node` takes an order only when the ESP32 reports the box, so `HAVE_BOX` must be 1.
 
+## How the camera finds people
+
+```
+NVIDIA's camera program (on the TX2 itself) -> camera_node (in the container) -> /people -> drive_node, web_node
+```
+
+- NVIDIA's program needs the TX2's own libraries, so it runs outside the container. `robot.sh` starts it, and restarts it when it fails. The pictures go through port 6082, which only the TX2 itself can reach.
+- YOLO looks at 3 pictures a second, on the normal processor. The lidar then says how far away each person is. It leaves out everyone farther than 5 m.
+- For someone who walks near its way the robot waits, up to about 2 m ahead. Round someone who stands there for 4 seconds, it drives with a wide berth.
+- **No picture is saved.** `./robot.sh camera` shows the live picture to everyone who has the whole link, and makes a new link each time. `./robot.sh start` shows no picture at all.
+- The camera is on only while one of our programs takes its pictures. After `./robot.sh stop` it is off within a second.
+- **If the camera fails, the robot drives on without it.** The log then says `no picture from the camera`. The lidar and the ultrasonic sensors still stop it.
+- Don't end `gst-launch-1.0` with `kill`. NVIDIA's camera service then crashes, and the camera is away for about 70 seconds. After that, everything goes on by itself. We tried it. Ubuntu may ask to send a report about this crash. Say no, because it can hold a piece of a picture.
+
 ## Settings to fill in
 
 **All sizes are guesses from photos. Measure them before the robot drives.**
@@ -149,6 +169,8 @@ drive_node -> /cmd_vel_raw -> safety_node -> /cmd_vel -> link_node -> USB -> ESP
 | --- | --- | --- |
 | `~/sathi/robot.yaml` on the TX2 | `rear_x`, `front_x`, `bumper_front`, `half_width` | Guesses |
 | | `laser_x`, `laser_yaw`: where the lidar stands, and which way it looks | Guesses |
+| | `camera_x`: where the camera sits. It must look straight ahead | A guess |
+| | `camera_upside_down`: `true` if its picture stands on its head | `false` |
 | | `stop_gap`, `slow_gap`: stops and slows down in front of things | 0.5 m, 1.5 m |
 | `esp32/sathi_esp32/config.h` | `WHEEL_DIAMETER`, `WHEELS_APART` | 0.26 m, 0.60 m, guesses |
 | | `COUNTS_PER_TURN`: encoder pulses in one turn of the wheel, times 4 | 4000, a guess |
@@ -165,17 +187,18 @@ drive_node -> /cmd_vel_raw -> safety_node -> /cmd_vel -> link_node -> USB -> ESP
 - There is **no red emergency button yet**. Someone walks beside the robot and can cut the motors' battery at once.
 - It never drives backwards, because it has no sensor behind it. Leave `MAY_DRIVE_BACK` at `false`.
 - Every sensor that is still `0` in `config.h` protects nothing.
-- **The real robot can't tell people from things**, because it has no camera yet. It only stops for what is in front of it. Keep strangers and children away, stay indoors, and don't cross roads.
+- **Don't rely on the camera.** It looks only ahead, it can miss someone, and it has not been tried on the driving robot. Keep strangers and children away, stay indoors, and don't cross roads.
 
 ## What is tested
 
 | Tested | Not tested |
 | --- | --- |
 | The ESP32's program compiles, and passes 40 tests on a pretend board | The real ESP32, wires, sensors, encoders and motors |
-| On the TX2: `robot.sh` install, lidar and stop. Also the programs behind map and start, with the real lidar and a pretend ESP32 | `robot.sh` map and start with the real ESP32 |
-| On the TX2: all small tests, 55 of 55 | |
+| On the TX2: `robot.sh` install, lidar, camera, start and stop, and the programs behind map. With the real lidar and camera, and a pretend ESP32 | `robot.sh` map and start with the real ESP32 |
+| The camera finds a person in the room. On the way there, the robot said `waiting for a person`. Without the camera, the same order drove towards them. The wheels were pretend ones | People who walk in front of the driving robot. How often it misses someone |
+| On the TX2: all small tests, 62 of 62 | |
 | The TX2's programs with a pretend robot: one map, then a delivery to each of two doors, and back home | A real corridor |
-| The TX2 is fast enough while the robot stands: a quarter busy while it draws a map, 40 % busy with all programs of `start` | The same while it drives |
+| The TX2 is fast enough while the robot stands: a quarter busy while it draws a map, 70 % busy with all programs of `start` and the camera. The longest gap between two speed commands was then 60 ms, and the ESP32 allows 200 ms | The same while it drives |
 | It stopped for a closed way, a stuck wheel, an open lid, the crash sensor, a silent lidar and a killed program | Stopping distances with the real weight |
 | The RPLIDAR C1: 10 turns a second, 720 beams. Its motor stops at `./robot.sh stop` | The lidar on the moving robot |
 
@@ -194,12 +217,12 @@ In this order. The first three need no motors:
 1. Done: `install`.
 2. Try the ESP32 with `./robot.sh esp32`, first alone, then with one sensor after the other.
 3. Done: the lidar's picture with `./robot.sh lidar`, without the ESP32. Next, plug both in: `./robot.sh map` must start without a port error. The TX2 has only one normal USB port, so this needs the USB hub. `./robot.sh log` shows what the lidar's driver says.
-4. Measure the robot, and fill in the settings above.
+4. Measure the robot, and fill in the settings above. Fix the camera so that it looks straight ahead. Then stand 2 m in front of it: `./robot.sh camera` must say about 2 m.
 5. Motors and encoders, with the wheels off the ground. Then slowly by hand on the floor.
 6. Draw the map of a real corridor.
 7. One order without people around, with someone beside the robot.
 
-Still missing in the programs: camera and people detection, battery volts, red button, buzzer, and starting by itself after switching on.
+Still missing in the programs: battery volts, red button, buzzer, and starting by itself after switching on.
 
 ## Before you push
 

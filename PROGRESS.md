@@ -10,6 +10,7 @@ Change this page in the same pull request as your work, so that it always tells 
 - [The plan](delivery-robot.md): what we build, the parts, the tests and the order of work
 - The Jetson TX2 is set up. It runs JetPack 4.3, sees its own small camera, and answers over the network
 - ROS 2 Humble runs on it, and the RPLIDAR C1 works. All the robot's programs start there too, so far with a [pretend ESP32](esp32-tx2/TX2-HANDOFF.md#what-is-tested)
+- Its camera [looks for people](esp32-tx2/TX2-HANDOFF.md#how-the-camera-finds-people), and the driving program gets to know where they stand. It saves no picture
 - The whole delivery runs [in the simulation](simulation/README.md), there and back, for each of the three doors
 - The box opens from the phone that ordered, and only at the door
 - [The ESP32's program and its link to the TX2](esp32-tx2/README.md) pass 40 tests on a pretend board.
@@ -46,7 +47,7 @@ Write your name in the last column when you take one.
 | `parcel-box` | Box, lock, lid switch, and unlocking from the phone | Works in the simulation. Next: the real box | Arbaz, in `arbaz` |
 | `order-page` | Pages for customer, sender and operator | Works on the simulation's own computer. Next: open it from a real phone | Arbaz, in `arbaz` |
 | `esp32-program` | The real ESP32's program | Written, tested on a pretend board. Next: the real board | Arbaz, in `arbaz` |
-| `tx2-setup` | ROS 2 Humble on the TX2 in its present Docker (18.09.7), then the LiDAR | Works on the TX2: ROS 2, the lidar and all small tests. Next: [the real ESP32](esp32-tx2/TX2-HANDOFF.md#what-is-left-to-do-on-the-tx2) on its USB port | bishowdip, in `bishowdip` |
+| `tx2-setup` | ROS 2 Humble on the TX2 in its present Docker (18.09.7), then the LiDAR | Works on the TX2: ROS 2, the lidar, the camera and all small tests. Next: [the real ESP32](esp32-tx2/TX2-HANDOFF.md#what-is-left-to-do-on-the-tx2) on its USB port | bishowdip, in `bishowdip` |
 | `map-and-place` | Make the map, and find the robot's place on it | Works in the simulation. Next: measure 20 places | Arbaz, in `arbaz` |
 | `route-and-drive` | Choose the way, and drive along it | Works in the simulation. Next: 20 drives | Arbaz, in `arbaz` |
 | `people-and-crossing` | Wait for people, and cross only when it is free | Works in the simulation. Next: 20 tries | Arbaz, in `arbaz` |

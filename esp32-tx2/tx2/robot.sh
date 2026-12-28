@@ -4,6 +4,7 @@
 #   ./robot.sh install   once: put ROS 2 and the lidar's driver into a Docker image (about 2 GB)
 #   ./robot.sh esp32     try the ESP32 alone, with the keyboard
 #   ./robot.sh lidar     try the lidar alone, with a picture in the browser
+#   ./robot.sh camera    try the camera, and see whether it finds people
 #   ./robot.sh map       once for each place: drive by hand, draw the map, mark the doors
 #   ./robot.sh start     drive orders
 #   ./robot.sh stop      stop everything
@@ -18,6 +19,7 @@ DATA=$HOME/sathi
 IMAGE=sathi-robot:1
 BASE=ros:humble-ros-core-jammy
 PORT=6081
+PICTURES=6082       # here the container waits for the camera's pictures. Only the TX2 itself can reach it
 
 if docker info >/dev/null 2>&1; then DOCKER=(docker); else DOCKER=(sudo docker); fi
 
@@ -74,6 +76,32 @@ inside() {
     "${options[@]}" "$IMAGE" tini -g -- bash /code/esp32-tx2/tx2/inside.sh "$@"
 }
 
+# NVIDIA's camera program needs the TX2's own libraries, so it runs outside the container. The camera is on
+# only while a program inside takes its pictures. When none did for 2 minutes, this ends too.
+camera_on() {
+  setsid "${BASH_SOURCE[0]}" pictures </dev/null >/dev/null 2>&1 &
+}
+
+has_camera() { [ -e /dev/video0 ] && command -v gst-launch-1.0 >/dev/null; }
+
+pictures() {
+  exec 9<"$DATA"
+  flock -n 9 || return 0        # it runs already
+  local idle=0
+  while [ $idle -lt 60 ]; do
+    idle=$((idle + 1))
+    if (: </dev/tcp/127.0.0.1/$PICTURES) 2>/dev/null; then
+      idle=0
+      # 640 x 360 as in camera.py, 3 a second. Always the newest one. It starts again if the camera hangs
+      gst-launch-1.0 nvarguscamerasrc ! 'video/x-raw(memory:NVMM),width=1280,height=720,framerate=30/1' \
+        ! nvvidconv ! video/x-raw,width=640,height=360,format=BGRx ! videorate drop-only=true \
+        ! video/x-raw,framerate=3/1 ! queue leaky=downstream max-size-buffers=1 ! watchdog timeout=5000 \
+        ! tcpclientsink host=127.0.0.1 port=$PICTURES sync=false >"$DATA/camera.txt" 2>&1 || true
+    fi
+    sleep 2
+  done
+}
+
 ready() {
   "${DOCKER[@]}" image inspect "$IMAGE" >/dev/null 2>&1 || fail "First run: ./robot.sh install"
   [ -z "$("${DOCKER[@]}" ps -q -f name='^/sathi$')" ] || fail "It runs already. To end it: ./robot.sh stop"
@@ -83,7 +111,12 @@ ready() {
 start() {
   ready
   [ -e "$DATA/map.yaml" ] && [ -e "$DATA/street.yaml" ] || fail "There is no map yet. First run: ./robot.sh map"
-  inside -d -- start >/dev/null
+  if has_camera; then
+    inside -d -e CAMERA=yes -- start >/dev/null
+    camera_on
+  else
+    inside -d -- start >/dev/null
+  fi
   printf '\nStarting. The robot must stand at its home, looking the same way as when you made the map.\n'
   local i address key
   for i in $(seq 60); do
@@ -109,9 +142,17 @@ case "${1:-}" in
     ready
     say "Open http://$(hostname -I | cut -d' ' -f1):$PORT in a browser in the same Wi-Fi. Ctrl+C ends it."
     inside $([ -t 0 ] && echo -it) -- lidar ;;
+  camera)
+    ready
+    has_camera || fail "This computer has no camera of the TX2's kind."
+    key=$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n')
+    say "Open http://$(hostname -I | cut -d' ' -f1):$PORT/$key/ in a browser in the same Wi-Fi. Ctrl+C ends it."
+    camera_on
+    inside $([ -t 0 ] && echo -it) -- camera "$key" ;;
   map) ready; inside -it -- map ;;
   start) start ;;
   stop) "${DOCKER[@]}" stop -t 10 sathi >/dev/null 2>&1 && echo "Stopped." || echo "It was not running." ;;
   log) tail -n 40 -f "$DATA/log.txt" ;;
-  *) sed -n '2,13s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" ;;
+  pictures) pictures ;;     # only for camera_on
+  *) sed -n '2,14s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" ;;
 esac

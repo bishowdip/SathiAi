@@ -9,8 +9,8 @@ its box only when you unlock it from the phone that ordered.
 **The phone is the key.** Each order gets a secret link, and only the phone that ordered has it. At your door,
 you tap *Unlock the box* there.
 
-**Today the whole delivery runs in a simulation, and the ESP32's program is written. Nothing has run on the
-real robot yet.**
+**Today the whole delivery runs in a simulation, and the ESP32's program is written. The Jetson TX2 runs the
+robot's programs with the real LiDAR and camera. The real robot has not driven yet.**
 
 ![The simulated robot brings a parcel to a door](simulation/simulation.gif)
 
