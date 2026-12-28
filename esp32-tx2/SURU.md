@@ -139,6 +139,8 @@ Dui ota link dekhinchha. Phone uhi Wi-Fi ma hunu parchha.
 
 Rokna: page ko **Stop**, wa TX2 ma `./robot.sh stop`.
 
+**TX2 on garda aafai suru garaune:** ek choti `./robot.sh autostart on` chalaunuhos. Banda garna `./robot.sh autostart off`. Tyaspachhi TX2 sadhai home ko chinha ma, uhi disha ma rakhera matra on garnuhos.
+
 Aaphno Wi-Fi wa phone ko hotspot matra chalaunuhos. Page ma HTTPS chhaina, tesaile public Wi-Fi thik hudaina.
 
 ## Kehi bigriyo bhane

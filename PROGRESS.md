@@ -21,7 +21,7 @@ Change this page in the same pull request as your work, so that it always tells 
 
 ## What the simulation has shown
 
-With the present programs, on 28 December 2026, one drive to each door:
+In Gazebo on 28 December 2026, one drive to each door. The driving program has been repaired since then, so these drives must be repeated:
 
 | | Door 1 | Door 2 | Door 3 |
 | --- | --- | --- | --- |
@@ -29,7 +29,8 @@ With the present programs, on 28 December 2026, one drive to each door:
 | Time there | 79 s | 137 s | 180 s |
 
 - The nearest it came to a walking person was 63 cm, and to the car 87 cm
-- **Not solved:** on a later drive to door 2 it was once still moving with the person 5 cm away. See [the open problems](esp32-tx2/TX2-HANDOFF.md#open-problems)
+- On a later drive to door 2 it was once still moving with the person 5 cm away. **The cause is found and repaired**, and tried in
+  100 orders on the [quick street](simulation/README.md#many-tries-without-gazebo), but not in Gazebo yet. See [the open problems](esp32-tx2/TX2-HANDOFF.md#open-problems)
 - A wrong link, unlocking while driving and unlocking a second time were all refused
 - With one street blocked, it took the other one. When nobody came to the door, it drove home
 - When the lid was opened on the way, it stopped and asked for help
@@ -50,7 +51,7 @@ Write your name in the last column when you take one.
 | `tx2-setup` | ROS 2 Humble on the TX2 in its present Docker (18.09.7), then the LiDAR | Works on the TX2: ROS 2, the lidar, the camera and all small tests. Next: [the real ESP32](esp32-tx2/TX2-HANDOFF.md#what-is-left-to-do-on-the-tx2) on its USB port | bishowdip, in `bishowdip` |
 | `map-and-place` | Make the map, and find the robot's place on it | Works in the simulation. Next: measure 20 places | Arbaz, in `arbaz` |
 | `route-and-drive` | Choose the way, and drive along it | Works in the simulation. Next: 20 drives | Arbaz, in `arbaz` |
-| `people-and-crossing` | Wait for people, and cross only when it is free | Works in the simulation. Next: 20 tries | Arbaz, in `arbaz` |
+| `people-and-crossing` | Wait for people, and cross only when it is free | The 5 cm fault is repaired by bishowdip, in `bishowdip`. Next: 20 tries in Gazebo | Arbaz, in `arbaz` |
 | `delivery-manager` | A whole delivery, there and back | Works in the simulation | Arbaz, in `arbaz` |
 | `base-and-power` | Base, motors, battery and red button | Needs the missing parts | Arbaz, in `arbaz` |
 | `real-map` | Map a real corridor | Needs `tx2-setup` and `base-and-power` | bishowdip, in `bishowdip` |

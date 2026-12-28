@@ -9,9 +9,10 @@
 #   ./robot.sh start     drive orders
 #   ./robot.sh stop      stop everything
 #   ./robot.sh log       see what it does. Ctrl+C only leaves the view
+#   ./robot.sh autostart on     drive orders as soon as the TX2 is switched on. off: not any more
 #
 # The robot's sizes, its map and the shop's key are in ~/sathi, so an update never touches them.
-# Nothing here changes the TX2's own system.
+# Nothing here changes the TX2's own system. Only autostart adds a line to your crontab.
 set -euo pipefail
 
 CODE=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -108,7 +109,18 @@ ready() {
   data
 }
 
+running() { [ -n "$("${DOCKER[@]}" ps -q -f name='^/sathi$')" ]; }
+
+links() {
+  local address
+  address=$(hostname -I | cut -d' ' -f1)
+  say "It runs. Open these on a phone in the same Wi-Fi:"
+  echo "  Order:            http://$address:$PORT/order"
+  echo "  Shop (keep secret): http://$address:$PORT/shop?key=$(cut -d= -f2 "$DATA/shop_key")"
+}
+
 start() {
+  if running && curl -s -o /dev/null "http://localhost:$PORT/order"; then links; return; fi
   ready
   [ -e "$DATA/map.yaml" ] && [ -e "$DATA/street.yaml" ] || fail "There is no map yet. First run: ./robot.sh map"
   if has_camera; then
@@ -118,21 +130,39 @@ start() {
     inside -d -- start >/dev/null
   fi
   printf '\nStarting. The robot must stand at its home, looking the same way as when you made the map.\n'
-  local i address key
+  local i
   for i in $(seq 60); do
-    if curl -s -o /dev/null "http://localhost:$PORT/order"; then
-      address=$(hostname -I | cut -d' ' -f1)
-      key=$(cut -d= -f2 "$DATA/shop_key")
-      say "It runs. Open these on a phone in the same Wi-Fi:"
-      echo "  Order:            http://$address:$PORT/order"
-      echo "  Shop (keep secret): http://$address:$PORT/shop?key=$key"
-      return
-    fi
-    [ -n "$("${DOCKER[@]}" ps -q -f name='^/sathi$')" ] || break
+    if curl -s -o /dev/null "http://localhost:$PORT/order"; then links; return; fi
+    running || break
     sleep 1
   done
   tail -n 15 "$DATA/log.txt" 2>/dev/null || true
   fail "It did not start. The last lines above say why."
+}
+
+# cron runs "autostart now" when the TX2 is switched on. It tries for a while, in case the ESP32 comes later.
+# After a crash it does not start again by itself: the robot may stand anywhere then, and someone must look.
+SELF=$CODE/esp32-tx2/tx2/robot.sh
+autostart() {
+  local others i
+  others=$(crontab -l 2>/dev/null | grep -v "robot\.sh' autostart now") || true
+  case "$1" in
+    on)
+      printf '%s\n' "$others" "@reboot umask 077; '$SELF' autostart now >'$DATA/autostart.txt' 2>&1" | sed '/^$/d' | crontab -
+      say "From now on it starts when the TX2 is switched on. Switch it on only at its home spot, looking the usual way."
+      [ -e "$DATA/map.yaml" ] || echo "There is no map yet, so it will only do that after ./robot.sh map" ;;
+    off)
+      printf '%s\n' "$others" | sed '/^$/d' | crontab -
+      say "It doesn't start by itself any more." ;;
+    now)
+      for i in $(seq 40); do docker info >/dev/null 2>&1 && break; sleep 3; done
+      for i in $(seq 20); do
+        [ -e "$DATA/map.yaml" ] || fail "There is no map yet."
+        "$SELF" start && return
+        sleep 15
+      done ;;
+    *) fail "Write on or off: ./robot.sh autostart on" ;;
+  esac
 }
 
 case "${1:-}" in
@@ -151,8 +181,11 @@ case "${1:-}" in
     inside $([ -t 0 ] && echo -it) -- camera "$key" ;;
   map) ready; inside -it -- map ;;
   start) start ;;
-  stop) "${DOCKER[@]}" stop -t 10 sathi >/dev/null 2>&1 && echo "Stopped." || echo "It was not running." ;;
+  autostart) autostart "${2:-}" ;;
+  stop)
+    pkill -f "$SELF autostart now" || true      # it may still be trying
+    "${DOCKER[@]}" stop -t 10 sathi >/dev/null 2>&1 && echo "Stopped." || echo "It was not running." ;;
   log) tail -n 40 -f "$DATA/log.txt" ;;
   pictures) pictures ;;     # only for camera_on
-  *) sed -n '2,14s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" ;;
+  *) sed -n '2,15s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" ;;
 esac

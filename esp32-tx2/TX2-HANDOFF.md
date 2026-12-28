@@ -104,6 +104,10 @@ You should see `motors: ok`. Hold **w**: the blue light on the ESP32 goes on. Le
 | `./robot.sh start` | Drives orders. Prints the links of the order page and the shop page (port 6081) |
 | `./robot.sh stop` | Stops everything |
 | `./robot.sh log` | Shows what it does |
+| `./robot.sh autostart on` | From then on, `start` runs by itself when the TX2 is switched on. `off` ends that |
+
+With autostart, switch the TX2 on only at the robot's home spot, looking the usual way: it believes that it is there.
+It waits about 10 minutes for the ESP32. After a crash it does not start again by itself. Its messages and links are in `~/sathi/autostart.txt`.
 
 After `git pull`, stop and start again. The code is read fresh at each start. Only a change in `install_inside.sh` needs a new `install`.
 
@@ -128,7 +132,7 @@ After `git pull`, stop and start again. The code is read fresh at each start. On
 | `config/robot.yaml` | The first copy of the robot's sizes. After `install` the one that counts is `~/sathi/robot.yaml` |
 
 The programs that decide are shared with the simulation, in `simulation/delivery_robot/delivery_robot/`:
-`place_node`, `drive_node`, `safety_node`, `people_node`, `delivery_node` and `web_node`. A change there changes both, so try it in Gazebo too.
+`place_node`, `drive_node` (with `movers.py`), `safety_node`, `people_node`, `delivery_node` and `web_node`. A change there changes both, so try it in Gazebo too.
 They know that they are on the real robot when `SATHI_CONFIG` is set.
 
 ## How the TX2 talks to the ESP32
@@ -156,6 +160,7 @@ NVIDIA's camera program (on the TX2 itself) -> camera_node (in the container) ->
 - NVIDIA's program needs the TX2's own libraries, so it runs outside the container. `robot.sh` starts it, and restarts it when it fails. The pictures go through port 6082, which only the TX2 itself can reach.
 - YOLO looks at 3 pictures a second, on the normal processor. The lidar then says how far away each person is. It leaves out everyone farther than 5 m.
 - For someone who walks near its way the robot waits, up to about 2 m ahead. Round someone who stands there for 4 seconds, it drives with a wide berth.
+- The camera looks only ahead. So the lidar watches too, all round: whatever walks counts as a person (`movers.py`).
 - **No picture is saved.** `./robot.sh camera` shows the live picture to everyone who has the whole link, and makes a new link each time. `./robot.sh start` shows no picture at all.
 - The camera is on only while one of our programs takes its pictures. After `./robot.sh stop` it is off within a second.
 - **If the camera fails, the robot drives on without it.** The log then says `no picture from the camera`. The lidar and the ultrasonic sensors still stop it.
@@ -196,7 +201,9 @@ NVIDIA's camera program (on the TX2 itself) -> camera_node (in the container) ->
 | The ESP32's program compiles, and passes 40 tests on a pretend board | The real ESP32, wires, sensors, encoders and motors |
 | On the TX2: `robot.sh` install, lidar, camera, start and stop, and the programs behind map. With the real lidar and camera, and a pretend ESP32 | `robot.sh` map and start with the real ESP32 |
 | The camera finds a person in the room. On the way there, the robot said `waiting for a person`. Without the camera, the same order drove towards them. The wheels were pretend ones | People who walk in front of the driving robot. How often it misses someone |
-| On the TX2: all small tests, 62 of 62 | |
+| On the TX2: all small tests, 66 of 66 | |
+| `autostart`: on, off, no map, no ESP32, `stop`. cron started the programs in 15 seconds, with a pretend ESP32 | Switching the TX2 off and on |
+| With the real lidar in a quiet room, `movers.py` saw nobody walk in 231 turns. That is right | People who walk past the real lidar |
 | The TX2's programs with a pretend robot: one map, then a delivery to each of two doors, and back home | A real corridor |
 | The TX2 is fast enough while the robot stands: a quarter busy while it draws a map, 70 % busy with all programs of `start` and the camera. The longest gap between two speed commands was then 60 ms, and the ESP32 allows 200 ms | The same while it drives |
 | It stopped for a closed way, a stuck wheel, an open lid, the crash sensor, a silent lidar and a killed program | Stopping distances with the real weight |
@@ -206,9 +213,32 @@ These were single tries. To run the 40 tests on Linux: `pip install pytest pyser
 
 ## Open problems
 
-**In Gazebo, the robot was once still moving with a person 5 cm away.** That was with commit 3ac1eee. The cause isn't known yet, and it is being looked into on the simulation's side.
-Three more drives to the same door kept 50 cm or more. A fourth stopped and asked for help with "Every way is blocked", while the person stood at the side of the pavement.
-The real robot uses the same `drive_node` and `safety_node`. So until this is solved, don't let it drive by itself near people.
+**The 5 cm fault: the cause is found and repaired, but the repair has not run in Gazebo yet.**
+In Gazebo, the robot was once still moving with a person 5 cm away (commit 3ac1eee), and once it gave up with "Every way is blocked".
+Both can be repeated on the [quick street](../simulation/README.md#many-tries-without-gazebo), and there the causes are:
+
+| What went wrong | Repair |
+| --- | --- |
+| Going round the crate, the robot looks to the right. The man walks in from the left, outside the camera's view. The lidar saw his legs, but no program asked it | Whatever walks counts as a person (`movers.py`) |
+| He stands behind the crate. The camera sees him over it, and the lidar's beam ends at the crate. So the robot took the crate for a person | His distance must fit his size in the picture (`people_node.py`) |
+| The robot wanted a lane on the other side of the crate, and turned beside the man | The choice of the lane begins where the robot really is |
+| No lane was free for the whole 2.4 m, so it gave up | It takes the longest one, and looks again on the way |
+| It passed things at 5 cm with full speed | The nearer, the slower |
+
+The quick street with the old and the new programs. The camera misses people there on purpose:
+
+| | Old | New |
+| --- | --- | --- |
+| The simulation's man, 100 orders: under 10 cm while the robot moved | 20 orders, and it touched him | 0. The nearest was 52 cm |
+| Delivered, and home again without help | 92 | 99 |
+| A man who walks where he likes, 40 orders: under 10 cm | 7 orders, and it touched him | 1 order, 9 cm |
+| Delivered, and home again without help | 26 | 40 |
+
+**Still open:**
+
+- Drive in Gazebo with the new programs, about 20 orders. Only after that, change the table in [PROGRESS.md](../PROGRESS.md).
+- A man who walks close in front of the robot and stops there is still a hard case. It came under 30 cm in 16 of those 40 orders, about as often as before.
+- The robot must not drive by itself near people before this is checked in Gazebo **and** with the real robot.
 
 ## What is left to do on the TX2
 
@@ -217,12 +247,13 @@ In this order. The first three need no motors:
 1. Done: `install`.
 2. Try the ESP32 with `./robot.sh esp32`, first alone, then with one sensor after the other.
 3. Done: the lidar's picture with `./robot.sh lidar`, without the ESP32. Next, plug both in: `./robot.sh map` must start without a port error. The TX2 has only one normal USB port, so this needs the USB hub. `./robot.sh log` shows what the lidar's driver says.
-4. Measure the robot, and fill in the settings above. Fix the camera so that it looks straight ahead. Then stand 2 m in front of it: `./robot.sh camera` must say about 2 m.
+4. Measure the robot, and fill in the settings above. Fix the camera so that it looks straight ahead. Then stand 1, 2, 3 and 4 m in front of it: does `./robot.sh camera` show the right metres, and how often does it miss you? This also works on the desk.
 5. Motors and encoders, with the wheels off the ground. Then slowly by hand on the floor.
 6. Draw the map of a real corridor.
 7. One order without people around, with someone beside the robot.
+8. When all of this works: `./robot.sh autostart on`, then switch the TX2 off and on.
 
-Still missing in the programs: battery volts, red button, buzzer, and starting by itself after switching on.
+Still missing in the programs: battery volts, red button and buzzer.
 
 ## Before you push
 
