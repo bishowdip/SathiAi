@@ -3,3 +3,7 @@
 *.gif binary
 *.onnx binary
 *.png binary
+*.jpg binary
+*.pgm binary
+# Windows needs its own line endings to start these
+*.cmd text eol=crlf

@@ -1,0 +1,219 @@
+<?xml version="1.0"?>
+<!-- The delivery robot. All sizes come from config/robot.yaml. Zero is on the floor, between the back wheels. -->
+<robot name="delivery" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="sizes" default=""/>
+  <xacro:arg name="film" default="false"/>
+  <xacro:property name="r" value="${xacro.load_yaml('$(arg sizes)')}"/>
+  <xacro:property name="deck_top" value="${r['deck_z'] + r['deck_thick'] / 2}"/>
+  <xacro:property name="deck_len" value="${r['front_x'] - r['rear_x']}"/>
+  <xacro:property name="deck_mid" value="${(r['front_x'] + r['rear_x']) / 2}"/>
+  <xacro:property name="t" value="${r['box_wall']}"/>
+
+  <material name="white"><color rgba="0.94 0.94 0.92 1"/></material>
+  <material name="orange"><color rgba="0.95 0.55 0.08 1"/></material>
+  <material name="dark"><color rgba="0.13 0.14 0.16 1"/></material>
+  <material name="green"><color rgba="0.10 0.42 0.25 1"/></material>
+  <material name="grey"><color rgba="0.55 0.57 0.60 1"/></material>
+  <material name="blue"><color rgba="0.10 0.35 0.75 1"/></material>
+  <material name="red"><color rgba="0.85 0.12 0.10 1"/></material>
+
+  <xacro:macro name="weight" params="m x:=0 y:=0 z:=0 a b c">
+    <inertial><origin xyz="${x} ${y} ${z}"/><mass value="${m}"/>
+      <inertia ixx="${m*(b*b+c*c)/12}" iyy="${m*(a*a+c*c)/12}" izz="${m*(a*a+b*b)/12}" ixy="0" ixz="0" iyz="0"/></inertial>
+  </xacro:macro>
+  <xacro:macro name="brick" params="x y z a b c colour solid:=false rpy:='0 0 0'">
+    <visual><origin xyz="${x} ${y} ${z}" rpy="${rpy}"/><geometry><box size="${a} ${b} ${c}"/></geometry><material name="${colour}"/></visual>
+    <xacro:if value="${solid}">
+      <collision><origin xyz="${x} ${y} ${z}" rpy="${rpy}"/><geometry><box size="${a} ${b} ${c}"/></geometry></collision>
+    </xacro:if>
+  </xacro:macro>
+  <xacro:macro name="tube" params="x y z radius long colour rpy:='0 0 0'">
+    <visual><origin xyz="${x} ${y} ${z}" rpy="${rpy}"/><geometry><cylinder radius="${radius}" length="${long}"/></geometry><material name="${colour}"/></visual>
+  </xacro:macro>
+  <xacro:macro name="spot" params="name x y z rpy:='0 0 0'">
+    <link name="${name}"/>
+    <joint name="${name}_joint" type="fixed"><parent link="base_link"/><child link="${name}"/><origin xyz="${x} ${y} ${z}" rpy="${rpy}"/></joint>
+  </xacro:macro>
+
+  <link name="base_footprint"/>
+  <joint name="base_joint" type="fixed"><parent link="base_footprint"/><child link="base_link"/></joint>
+
+  <link name="base_link">
+    <!-- the battery is low and near the driven wheels -->
+    <xacro:weight m="${r['frame_mass'] + r['box_mass']}" x="${deck_mid - 0.03}" z="0.09" a="0.36" b="0.22" c="0.08"/>
+    <xacro:brick x="${deck_mid}" y="0" z="${r['deck_z']}" a="${deck_len}" b="${r['deck_width']}" c="${r['deck_thick']}" colour="dark" solid="true"/>
+    <!-- battery under the plate, two motors -->
+    <xacro:brick x="0.10" y="0" z="0.054" a="0.13" b="0.05" c="0.028" colour="blue"/>
+    <xacro:tube x="0" y="0.085" z="${r['wheel_radius']}" radius="0.018" long="0.06" colour="grey" rpy="1.5708 0 0"/>
+    <xacro:tube x="0" y="-0.085" z="${r['wheel_radius']}" radius="0.018" long="0.06" colour="grey" rpy="1.5708 0 0"/>
+    <!-- Jetson TX2 board with its fan, ESP32 on top -->
+    <xacro:brick x="0.212" y="0" z="${deck_top + 0.012}" a="0.17" b="0.17" c="0.004" colour="green" solid="true"/>
+    <xacro:brick x="0.17" y="-0.03" z="${deck_top + 0.032}" a="0.05" b="0.08" c="0.036" colour="grey"/>
+    <xacro:brick x="0.17" y="0.05" z="${deck_top + 0.02}" a="0.05" b="0.028" c="0.01" colour="dark"/>
+    <!-- post and RPLIDAR C1: 55.6 x 55.6 x 41.3 mm -->
+    <xacro:tube x="${r['laser_x']}" y="0" z="${(deck_top + r['laser_z'] - 0.035) / 2}" radius="0.012" long="${r['laser_z'] - 0.035 - deck_top}" colour="grey"/>
+    <xacro:brick x="${r['laser_x']}" y="0" z="${r['laser_z'] - 0.024}" a="0.0556" b="0.0556" c="0.022" colour="dark" solid="true"/>
+    <xacro:tube x="${r['laser_x']}" y="0" z="${r['laser_z'] - 0.0075}" radius="0.024" long="0.010" colour="dark"/>
+    <!-- camera, emergency button -->
+    <xacro:brick x="${r['camera_x'] - 0.012}" y="0" z="${r['camera_z']}" a="0.018" b="0.06" c="0.024" colour="blue" rpy="0 ${-r['camera_tilt']} 0"/>
+    <xacro:brick x="${r['camera_x'] - 0.008}" y="0" z="${(deck_top + r['camera_z']) / 2}" a="0.008" b="0.03" c="${r['camera_z'] - deck_top}" colour="grey"/>
+    <xacro:tube x="0.15" y="0.095" z="${deck_top + 0.02}" radius="0.014" long="0.03" colour="red"/>
+    <!-- 3 ultrasonic sensors: two silver eyes each -->
+    <xacro:brick x="${r['sonar_x'] - 0.012}" y="0" z="${r['sonar_z'] - 0.015}" a="0.006" b="0.22" c="0.05" colour="orange"/>
+    <xacro:macro name="eyes" params="y yaw">
+      <xacro:tube x="${r['sonar_x'] - 0.004}" y="${y + 0.013}" z="${r['sonar_z']}" radius="0.008" long="0.012" colour="grey" rpy="0 1.5708 ${yaw}"/>
+      <xacro:tube x="${r['sonar_x'] - 0.004}" y="${y - 0.013}" z="${r['sonar_z']}" radius="0.008" long="0.012" colour="grey" rpy="0 1.5708 ${yaw}"/>
+    </xacro:macro>
+    <xacro:eyes y="${r['sonar_y']}" yaw="${r['sonar_yaw']}"/>
+    <xacro:eyes y="0" yaw="0"/>
+    <xacro:eyes y="${-r['sonar_y']}" yaw="${-r['sonar_yaw']}"/>
+    <!-- 4 infrared edge sensors, on arms -->
+    <xacro:macro name="edge_eye" params="x y"><xacro:brick x="${x}" y="${y}" z="${r['edge_z'] + 0.012}" a="0.012" b="0.012" c="0.016" colour="blue"/></xacro:macro>
+    <xacro:edge_eye x="${r['edge_front_x']}" y="${r['edge_front_y']}"/>
+    <xacro:edge_eye x="${r['edge_front_x']}" y="${-r['edge_front_y']}"/>
+    <xacro:edge_eye x="${r['edge_rear_x']}" y="${r['edge_rear_y']}"/>
+    <xacro:edge_eye x="${r['edge_rear_x']}" y="${-r['edge_rear_y']}"/>
+    <!-- the parcel box: floor and four walls -->
+    <xacro:property name="bz" value="${deck_top + r['box_height'] / 2}"/>
+    <xacro:brick x="${r['box_x']}" y="0" z="${deck_top + t / 2}" a="${r['box_length']}" b="${r['box_width']}" c="${t}" colour="white" solid="true"/>
+    <xacro:brick x="${r['box_x'] + r['box_length']/2 - t/2}" y="0" z="${bz}" a="${t}" b="${r['box_width']}" c="${r['box_height']}" colour="white" solid="true"/>
+    <xacro:brick x="${r['box_x'] - r['box_length']/2 + t/2}" y="0" z="${bz}" a="${t}" b="${r['box_width']}" c="${r['box_height']}" colour="white" solid="true"/>
+    <xacro:brick x="${r['box_x']}" y="${r['box_width']/2 - t/2}" z="${bz}" a="${r['box_length']}" b="${t}" c="${r['box_height']}" colour="white" solid="true"/>
+    <xacro:brick x="${r['box_x']}" y="${-r['box_width']/2 + t/2}" z="${bz}" a="${r['box_length']}" b="${t}" c="${r['box_height']}" colour="white" solid="true"/>
+  </link>
+
+  <!-- lid: hinge at the front side of the box. The lid motor lifts it -->
+  <link name="lid">
+    <xacro:weight m="${r['lid_mass']}" x="${-r['box_length']/2}" a="${r['box_length']}" b="${r['box_width']}" c="0.008"/>
+    <xacro:brick x="${-r['box_length']/2}" y="0" z="0.004" a="${r['box_length'] + 0.006}" b="${r['box_width'] + 0.006}" c="0.008" colour="orange"/>
+  </link>
+  <joint name="lid_joint" type="revolute"><parent link="base_link"/><child link="lid"/>
+    <origin xyz="${r['box_x'] + r['box_length']/2} 0 ${deck_top + r['box_height'] + 0.001}"/><axis xyz="0 1 0"/>
+    <!-- a bit below 0: Gazebo's motor can't lift a lid that rests exactly on its limit -->
+    <limit lower="-0.03" upper="1.75" effort="5" velocity="2"/><dynamics damping="0.02"/></joint>
+  <!-- lock: a red bar that a servo turns over the lid's edge -->
+  <link name="lock">
+    <xacro:weight m="0.02" a="0.01" b="0.05" c="0.01"/>
+    <xacro:brick x="0" y="0.02" z="0" a="0.008" b="0.05" c="0.012" colour="red"/>
+  </link>
+  <joint name="lock_joint" type="revolute"><parent link="base_link"/><child link="lock"/>
+    <origin xyz="${r['box_x'] - r['box_length']/2 - 0.006} 0 ${deck_top + r['box_height'] - 0.012}"/><axis xyz="1 0 0"/>
+    <limit lower="0" upper="1.6" effort="1" velocity="6"/><dynamics damping="0.002"/></joint>
+
+  <xacro:macro name="wheel" params="side y">
+    <link name="${side}_wheel">
+      <inertial><mass value="0.2"/><inertia ixx="0.00018" iyy="0.0003" izz="0.00018" ixy="0" ixz="0" iyz="0"/></inertial>
+      <xacro:tube x="0" y="0" z="0" radius="${r['wheel_radius']}" long="${r['wheel_width']}" colour="dark" rpy="1.5708 0 0"/>
+      <xacro:tube x="0" y="0" z="0" radius="${r['wheel_radius'] * 0.6}" long="${r['wheel_width'] + 0.002}" colour="orange" rpy="1.5708 0 0"/>
+      <xacro:brick x="0" y="0" z="0" a="0.05" b="${r['wheel_width'] + 0.004}" c="0.008" colour="white"/>
+      <collision><origin rpy="1.5708 0 0"/><geometry><cylinder radius="${r['wheel_radius']}" length="${r['wheel_width']}"/></geometry></collision>
+    </link>
+    <joint name="${side}_wheel_joint" type="continuous"><parent link="base_link"/><child link="${side}_wheel"/>
+      <origin xyz="0 ${y} ${r['wheel_radius']}"/><axis xyz="0 1 0"/></joint>
+  </xacro:macro>
+  <xacro:wheel side="left" y="${r['track'] / 2}"/>
+  <xacro:wheel side="right" y="${-r['track'] / 2}"/>
+
+  <xacro:macro name="caster" params="side y">
+    <link name="${side}_fork">
+      <inertial><origin xyz="-0.007 0 -0.01"/><mass value="0.065"/><inertia ixx="2e-05" iyy="2e-05" izz="2e-05" ixy="0" ixz="0" iyz="0"/></inertial>
+      <xacro:brick x="-0.011" y="0.014" z="-0.008" a="0.035" b="0.004" c="0.036" colour="grey"/>
+      <xacro:brick x="-0.011" y="-0.014" z="-0.008" a="0.035" b="0.004" c="0.036" colour="grey"/>
+    </link>
+    <joint name="${side}_swivel_joint" type="continuous"><parent link="base_link"/><child link="${side}_fork"/>
+      <origin xyz="${r['caster_x']} ${y} ${r['caster_radius'] + 0.018}"/><axis xyz="0 0 1"/><dynamics damping="0.002"/></joint>
+    <link name="${side}_front_wheel">
+      <inertial><mass value="0.045"/><inertia ixx="1.2e-05" iyy="1.4e-05" izz="1.2e-05" ixy="0" ixz="0" iyz="0"/></inertial>
+      <xacro:tube x="0" y="0" z="0" radius="${r['caster_radius']}" long="0.018" colour="dark" rpy="1.5708 0 0"/>
+      <collision><geometry><sphere radius="${r['caster_radius']}"/></geometry></collision>
+    </link>
+    <joint name="${side}_front_joint" type="continuous"><parent link="${side}_fork"/><child link="${side}_front_wheel"/>
+      <origin xyz="-0.022 0 -0.018"/><axis xyz="0 1 0"/></joint>
+  </xacro:macro>
+  <xacro:caster side="left" y="${r['caster_y']}"/>
+  <xacro:caster side="right" y="${-r['caster_y']}"/>
+
+  <!-- 2 crash sensors: each half of the bumper slides back 5 mm and clicks its switch -->
+  <xacro:macro name="bumper" params="side y">
+    <link name="bumper_${side}">
+      <xacro:weight m="0.04" a="0.012" b="0.145" c="0.05"/>
+      <xacro:brick x="0" y="0" z="0" a="0.012" b="0.146" c="0.05" colour="red" solid="true"/>
+    </link>
+    <joint name="bumper_${side}_joint" type="prismatic"><parent link="base_link"/><child link="bumper_${side}"/>
+      <origin xyz="${r['bumper_front'] - 0.006} ${y} 0.055"/><axis xyz="-1 0 0"/>
+      <limit lower="0" upper="0.005" effort="20" velocity="0.5"/><dynamics damping="20" friction="1"/></joint>
+    <gazebo reference="bumper_${side}_joint"><springStiffness>400</springStiffness><springReference>0</springReference></gazebo>
+  </xacro:macro>
+  <xacro:bumper side="left" y="0.075"/>
+  <xacro:bumper side="right" y="-0.075"/>
+
+  <xacro:spot name="laser_frame" x="${r['laser_x']}" y="0" z="${r['laser_z']}"/>
+  <xacro:spot name="sonar_front" x="${r['sonar_x'] + 0.004}" y="0" z="${r['sonar_z']}"/>
+  <xacro:spot name="sonar_left" x="${r['sonar_x'] + 0.004}" y="${r['sonar_y']}" z="${r['sonar_z']}" rpy="0 0 ${r['sonar_yaw']}"/>
+  <xacro:spot name="sonar_right" x="${r['sonar_x'] + 0.004}" y="${-r['sonar_y']}" z="${r['sonar_z']}" rpy="0 0 ${-r['sonar_yaw']}"/>
+  <xacro:spot name="edge_front_left" x="${r['edge_front_x']}" y="${r['edge_front_y']}" z="${r['edge_z']}" rpy="0 1.5708 0"/>
+  <xacro:spot name="edge_front_right" x="${r['edge_front_x']}" y="${-r['edge_front_y']}" z="${r['edge_z']}" rpy="0 1.5708 0"/>
+  <xacro:spot name="edge_rear_left" x="${r['edge_rear_x']}" y="${r['edge_rear_y']}" z="${r['edge_z']}" rpy="0 1.5708 0"/>
+  <xacro:spot name="edge_rear_right" x="${r['edge_rear_x']}" y="${-r['edge_rear_y']}" z="${r['edge_z']}" rpy="0 1.5708 0"/>
+  <xacro:spot name="imu_link" x="0.17" y="0.05" z="${deck_top + 0.03}"/>
+  <xacro:spot name="camera_frame" x="${r['camera_x']}" y="0" z="${r['camera_z']}" rpy="0 ${-r['camera_tilt']} 0"/>
+  <link name="camera_optical_frame"/>
+  <joint name="camera_optical_joint" type="fixed"><parent link="camera_frame"/><child link="camera_optical_frame"/><origin rpy="-1.5708 0 -1.5708"/></joint>
+
+  <!-- Gazebo only. Topics that start with /sim exist only in the simulation: on the real robot they are wires -->
+  <gazebo reference="laser_frame">
+    <!-- RPLIDAR C1: 0.05 to 12 m, 10 turns a second, one point every 0.72 degrees -->
+    <sensor name="lidar" type="gpu_lidar"><topic>/scan</topic><gz_frame_id>laser_frame</gz_frame_id><update_rate>10</update_rate>
+      <lidar><scan><horizontal><samples>500</samples><min_angle>-3.14159</min_angle><max_angle>3.12902</max_angle></horizontal></scan>
+        <range><min>0.05</min><max>12.0</max></range><noise><type>gaussian</type><mean>0</mean><stddev>0.01</stddev></noise></lidar></sensor>
+  </gazebo>
+  <xacro:macro name="sonar" params="side">
+    <gazebo reference="sonar_${side}">
+      <sensor name="sonar_${side}" type="gpu_lidar"><topic>/sim/sonar/${side}</topic><gz_frame_id>sonar_${side}</gz_frame_id><update_rate>10</update_rate>
+        <lidar><scan><horizontal><samples>15</samples><min_angle>-0.26</min_angle><max_angle>0.26</max_angle></horizontal></scan>
+          <range><min>0.02</min><max>4.0</max></range><noise><type>gaussian</type><mean>0</mean><stddev>0.005</stddev></noise></lidar></sensor>
+    </gazebo>
+  </xacro:macro>
+  <xacro:sonar side="left"/><xacro:sonar side="front"/><xacro:sonar side="right"/>
+  <xacro:macro name="edge" params="corner">
+    <gazebo reference="edge_${corner}">
+      <sensor name="edge_${corner}" type="gpu_lidar"><topic>/sim/edge/${corner}</topic><gz_frame_id>edge_${corner}</gz_frame_id><update_rate>20</update_rate>
+        <lidar><scan><horizontal><samples>3</samples><min_angle>-0.1</min_angle><max_angle>0.1</max_angle></horizontal></scan>
+          <range><min>0.005</min><max>0.3</max></range></lidar></sensor>
+    </gazebo>
+  </xacro:macro>
+  <xacro:edge corner="front_left"/><xacro:edge corner="front_right"/><xacro:edge corner="rear_left"/><xacro:edge corner="rear_right"/>
+  <gazebo reference="camera_frame">
+    <sensor name="camera" type="camera"><topic>/camera/image</topic><gz_frame_id>camera_optical_frame</gz_frame_id><update_rate>5</update_rate>
+      <camera><horizontal_fov>1.2</horizontal_fov><image><width>424</width><height>240</height></image><clip><near>0.05</near><far>15</far></clip>
+        <noise><type>gaussian</type><mean>0</mean><stddev>0.17</stddev></noise></camera></sensor>
+  </gazebo>
+  <!-- a flying camera that follows the robot, only to make films -->
+  <xacro:if value="$(arg film)">
+    <xacro:spot name="film_camera" x="-0.80" y="-0.75" z="0.85" rpy="0 0.60 0.70"/>
+    <gazebo reference="film_camera">
+      <sensor name="film" type="camera"><topic>/film/follow</topic><update_rate>15</update_rate>
+        <camera><horizontal_fov>1.15</horizontal_fov><image><width>960</width><height>720</height></image><clip><near>0.05</near><far>40</far></clip></camera></sensor>
+    </gazebo>
+  </xacro:if>
+  <gazebo reference="imu_link">
+    <sensor name="imu" type="imu"><topic>/sim/imu</topic><gz_frame_id>imu_link</gz_frame_id><update_rate>20</update_rate></sensor>
+  </gazebo>
+  <gazebo>
+    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+      <left_joint>left_wheel_joint</left_joint><right_joint>right_wheel_joint</right_joint>
+      <wheel_separation>${r['track']}</wheel_separation><wheel_radius>${r['wheel_radius']}</wheel_radius>
+      <topic>/sim/motors</topic><odom_topic>/odom</odom_topic><tf_topic>/tf_odom</tf_topic>
+      <frame_id>odom</frame_id><child_frame_id>base_footprint</child_frame_id><odom_publish_frequency>30</odom_publish_frequency>
+    </plugin>
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher"><topic>/joint_states</topic><update_rate>25</update_rate></plugin>
+    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+      <joint_name>lid_joint</joint_name><topic>/sim/lid</topic><use_velocity_commands>true</use_velocity_commands><p_gain>3</p_gain><cmd_max>0.9</cmd_max><cmd_min>-0.9</cmd_min></plugin>
+    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+      <joint_name>lock_joint</joint_name><topic>/sim/lock</topic><use_velocity_commands>true</use_velocity_commands><p_gain>6</p_gain><cmd_max>4</cmd_max><cmd_min>-4</cmd_min></plugin>
+    <!-- the robot's true place, for the tests only -->
+    <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
+      <odom_frame>world</odom_frame><robot_base_frame>base_footprint</robot_base_frame><odom_topic>/sim/robot</odom_topic>
+      <odom_publish_frequency>20</odom_publish_frequency><dimensions>3</dimensions></plugin>
+  </gazebo>
+</robot>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ne"><head><meta charset="utf-8">
+<title>रोबोट वायरिङ 3D गाइड</title>
+<meta name="claude:search" content="An interactive 3D wiring guide in Nepali for a small delivery robot with an ESP32, sensors, voltage converters, motors and a Jetson TX2. People turn and zoom the model, tap any part or wire to see its name, voltage and both ends, and follow ten build steps where the wires appear one by one. Blue and white page with a wooden board; also known as a wiring diagram, circuit simulator view or assembly instructions.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--field:#173a8c;--bg:light-dark(#fff,#0d1730);--ink:light-dark(#14203f,#eef2ff);--soft:light-dark(#53607f,#aab7dc);--line:light-dark(#d5dcec,#2b3a66);--tint:light-dark(#edf1fb,#182650);--act:light-dark(#173a8c,#ffd34d);--acttxt:light-dark(#fff,#14203f);--dbg:light-dark(#c8102e,#a30d26);--nbg:light-dark(#ffe9a8,#4c3b05);--ok:light-dark(#0b6b35,#7fe0a4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Mukta,'Kohinoor Devanagari','Noto Sans Devanagari',Nirmala UI,sans-serif;overflow:hidden;display:grid;grid-template:auto minmax(0,1fr) minmax(0,46%)/minmax(0,1fr);grid-template-areas:"nav" "view" "panel"}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid #ffb300;outline-offset:2px}
+nav{grid-area:nav;background:var(--field);color:#fff;display:flex;align-items:center;gap:4px;overflow-x:auto;padding:6px 10px;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:none;min-width:44px;height:44px;border-radius:22px;padding:0 14px;font-weight:600}
+nav button[aria-current=true]{background:#ffd34d;color:#14203f}
+nav button.done::after{content:" ✓"}
+#view{grid-area:view;position:relative;background:var(--field);overflow:hidden}
+#view canvas{display:block;width:100%;height:100%;touch-action:none;outline:0}
+#wait{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#fff;padding:24px}
+.lb{position:absolute;left:0;top:0;white-space:nowrap;font-size:14px;line-height:1.25;font-weight:600;padding:2px 8px;border-radius:6px;background:#fff;color:#14203f;box-shadow:0 1px 4px #0006;pointer-events:none;will-change:transform}
+.lb.part{pointer-events:auto;min-height:26px}
+.lb.buy{background:#ffd34d}
+.lb.pin{background:#14203f;color:#fff}
+.lb.volt{color:#fff;font-size:17px;font-weight:700;padding:3px 11px;border-radius:16px;border:2px solid #fff}
+.tools{position:absolute;right:10px;bottom:10px;display:flex;gap:8px}
+.tools button{height:44px;padding:0 14px;border-radius:22px;background:#fff;color:#14203f;font-weight:600;box-shadow:0 1px 5px #0005}
+#front{position:absolute;left:10px;bottom:10px;color:#fff;background:#14203f;border-radius:8px;padding:4px 10px;font-size:14px;max-width:46%;line-height:1.3;pointer-events:none}#front:empty{display:none}
+@media(max-width:759px){.photo{max-height:150px!important}.lb.part{font-size:13px;padding:1px 6px}}
+#panel{grid-area:panel;display:grid;grid-template-rows:minmax(0,1fr) auto;background:var(--bg)}
+#body{overflow-y:auto;padding:14px 18px 18px;overscroll-behavior:contain}
+#body>*{max-width:62ch}
+h1,h2{font-size:27px;line-height:1.2;margin:0 0 6px;font-weight:700;text-wrap:balance}
+h3{font-size:17px;margin:18px 0 4px}
+p{margin:0 0 10px}ul,ol{margin:0 0 10px;padding-left:24px}li{margin:3px 0}
+code{font:600 .88em ui-monospace,Menlo,Consolas,monospace;background:var(--tint);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.danger{background:var(--dbg);color:#fff;border-radius:10px;padding:10px 14px;margin:0 0 10px;font-weight:600}
+.danger p{margin:0}.danger p+p{margin-top:8px;border-top:1px solid #fff6;padding-top:8px}
+.need{background:var(--nbg);border-radius:10px;padding:10px 14px;margin:0 0 10px}
+.good{color:var(--ok);font-weight:600}
+.wire{border-top:6px solid var(--c);background:var(--tint);border-radius:0 0 10px 10px;padding:12px 14px;margin:0 0 10px}
+.wire .ends{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:19px;line-height:1.35;margin:0 0 8px}
+.wire .ends span{color:var(--soft);font-size:16px}
+.wire .v{font-size:26px;font-weight:700;line-height:1.1;margin:0 0 6px}
+.wire p:last-child{margin:0}
+.rows{list-style:none;padding:0;margin:0 0 12px;border-top:1px solid var(--line)}
+.rows li{display:flex;margin:0;border-bottom:1px solid var(--line)}
+.rows .go{flex:1;display:flex;gap:10px;align-items:center;text-align:left;min-height:48px;padding:6px 2px;line-height:1.3;font-size:16px}
+.rows i{flex:none;width:12px;height:30px;border-radius:6px;background:var(--c);box-shadow:0 0 0 1px var(--line)}
+.rows b{margin-left:auto;margin-right:6px;padding-left:8px;white-space:nowrap;font-size:15px}
+.tick{flex:none;width:44px;margin-left:4px;font-size:20px;color:var(--line)}.tick[aria-pressed=true]{color:var(--ok)}
+.on{background:var(--tint)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.chips button{min-height:44px;padding:4px 14px;border-radius:22px;border:1.5px solid var(--line);font-size:16px;display:flex;align-items:center;gap:8px}
+.chips i{width:14px;height:14px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px var(--line)}
+.chips button[aria-pressed=true]{background:var(--act);color:var(--acttxt);border-color:var(--act)}
+.photo{width:100%;max-height:230px;object-fit:cover;border-radius:10px;margin:4px 0 10px;display:block}
+.big{display:block;width:100%;min-height:50px;border-radius:12px;background:var(--act);color:var(--acttxt);font-weight:700;font-size:18px;margin:4px 0 12px}
+.link{color:var(--act);font-weight:600;min-height:44px;padding:0;text-align:left;text-decoration:underline;text-underline-offset:3px}
+footer{display:flex;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+footer button{min-height:48px;border-radius:12px;background:var(--tint);padding:0 14px;font-weight:600}
+footer .next{flex:1;background:var(--act);color:var(--acttxt);font-weight:700;font-size:18px}
+footer button:disabled{opacity:.4}
+@media(min-width:760px){body{grid-template:auto minmax(0,1fr)/minmax(0,1fr) clamp(330px,38%,430px);grid-template-areas:"nav nav" "view panel"}#body{padding:20px 24px}h1,h2{font-size:32px}}
+@media(max-height:560px) and (max-width:759px){#front{display:none}}
+</style></head><body>
+<nav id="nav" aria-label="चरणहरू"></nav>
+<div id="view"><div id="wait">3D मोडल खुल्दैछ…</div></div>
+<section id="panel"><div id="body" aria-live="polite"><h1>रोबोट वायरिङ 3D गाइड</h1><p>हरेक पार्ट, हरेक तार र कति volt भन्ने कुरा एकै ठाउँमा।</p></div><footer id="foot"></footer></section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.147.0/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="data.js"></script>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body></html>

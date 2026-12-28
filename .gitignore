@@ -14,6 +14,9 @@ __pycache__/
 *.heic
 *.mp4
 *.mov
+# Only photos of parts, checked: no people and no serial numbers
+!/wiring-guide/p*.jpg
+!/wiring-3d/img/*.jpg
 
 # Made by editors and systems
 .DS_Store

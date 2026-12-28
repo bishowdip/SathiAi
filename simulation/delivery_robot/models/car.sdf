@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!-- A small car that uses the road. street_life.py drives it -->
+<sdf version="1.9"><model name="car"><link name="body"><gravity>false</gravity>
+<inertial><pose>0 0 0.2 0 0 0</pose><mass>20</mass><inertia><ixx>1</ixx><iyy>1</iyy><izz>1</izz></inertia></inertial>
+<visual name="low"><pose>0 0 0.20 0 0 0</pose><geometry><box><size>0.85 0.46 0.24</size></box></geometry><material><ambient>0.75 0.12 0.12 1</ambient><diffuse>0.75 0.12 0.12 1</diffuse></material></visual>
+<visual name="top"><pose>-0.06 0 0.40 0 0 0</pose><geometry><box><size>0.45 0.40 0.17</size></box></geometry><material><ambient>0.55 0.75 0.85 1</ambient><diffuse>0.55 0.75 0.85 1</diffuse></material></visual>
+<visual name="w1"><pose>0.27 0.22 0.08 1.5708 0 0</pose><geometry><cylinder><radius>0.08</radius><length>0.05</length></cylinder></geometry><material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.1 0.1 0.1 1</diffuse></material></visual>
+<visual name="w2"><pose>0.27 -0.22 0.08 1.5708 0 0</pose><geometry><cylinder><radius>0.08</radius><length>0.05</length></cylinder></geometry><material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.1 0.1 0.1 1</diffuse></material></visual>
+<visual name="w3"><pose>-0.27 0.22 0.08 1.5708 0 0</pose><geometry><cylinder><radius>0.08</radius><length>0.05</length></cylinder></geometry><material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.1 0.1 0.1 1</diffuse></material></visual>
+<visual name="w4"><pose>-0.27 -0.22 0.08 1.5708 0 0</pose><geometry><cylinder><radius>0.08</radius><length>0.05</length></cylinder></geometry><material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.1 0.1 0.1 1</diffuse></material></visual>
+</link>
+<plugin filename="gz-sim-velocity-control-system" name="gz::sim::systems::VelocityControl"><topic>/sim/car/cmd_vel</topic></plugin>
+<plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher"><odom_frame>world</odom_frame><robot_base_frame>car</robot_base_frame><odom_topic>/sim/car</odom_topic><odom_publish_frequency>20</odom_publish_frequency><dimensions>2</dimensions></plugin>
+</model></sdf>
