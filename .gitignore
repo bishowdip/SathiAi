@@ -8,9 +8,12 @@ log/
 __pycache__/
 .pytest_cache/
 
-# Photos and journeys of the robot: this repository is public
-sathi_data/
-*.gpx
+# Pictures and videos: this repository is public
+*.jpg
+*.jpeg
+*.heic
+*.mp4
+*.mov
 
 # Made by editors and systems
 .DS_Store
