@@ -27,6 +27,7 @@ With the present programs, on 28 December 2026, one drive to each door:
 | Time there | 79 s | 137 s | 180 s |
 
 - The nearest it came to a walking person was 63 cm, and to the car 87 cm
+- **Not solved:** on a later drive to door 2 it was once still moving with the person 5 cm away. See [the open problems](esp32-tx2/TX2-HANDOFF.md#open-problems)
 - A wrong link, unlocking while driving and unlocking a second time were all refused
 - With one street blocked, it took the other one. When nobody came to the door, it drove home
 - When the lid was opened on the way, it stopped and asked for help
@@ -44,7 +45,7 @@ Write your name in the last column when you take one.
 | `parcel-box` | Box, lock, lid switch, and unlocking from the phone | Works in the simulation. Next: the real box | Arbaz, in `arbaz` |
 | `order-page` | Pages for customer, sender and operator | Works on the simulation's own computer. Next: open it from a real phone | Arbaz, in `arbaz` |
 | `esp32-program` | The real ESP32's program | Written, tested on a pretend board. Next: the real board | Arbaz, in `arbaz` |
-| `tx2-setup` | ROS 2 Humble on the TX2 in its present Docker (18.09.7), then the LiDAR | The programs for the real robot delivered an order with a pretend robot. Next: [try them on the TX2](esp32-tx2/SURU.md) | Arbaz, in `arbaz` |
+| `tx2-setup` | ROS 2 Humble on the TX2 in its present Docker (18.09.7), then the LiDAR | The programs for the real robot delivered an order with a pretend robot. Next: [try them on the TX2](esp32-tx2/TX2-HANDOFF.md) | bishowdip, in `arbaz` |
 | `map-and-place` | Make the map, and find the robot's place on it | Works in the simulation. Next: measure 20 places | Arbaz, in `arbaz` |
 | `route-and-drive` | Choose the way, and drive along it | Works in the simulation. Next: 20 drives | Arbaz, in `arbaz` |
 | `people-and-crossing` | Wait for people, and cross only when it is free | Works in the simulation. Next: 20 tries | Arbaz, in `arbaz` |

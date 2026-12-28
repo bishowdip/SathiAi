@@ -1,0 +1,173 @@
+# Taking over the work on the TX2
+
+For bishowdip, and for anyone else who goes on from here. Updated: 28 December 2026.
+
+The ESP32's program and the TX2's programs are written, and they work together on a normal computer.
+**Nothing has run on the real TX2, ESP32, motors or lidar yet.** Your part begins there.
+
+- [SURU.md](SURU.md): the same steps for a beginner, in Roman Nepali
+- [README.md](README.md): the ESP32, its pins, and the messages on the cable
+- [TOPICS.md](TOPICS.md): every ROS 2 topic, unit and safety rule
+
+## The TX2 as it is now
+
+| | |
+| --- | --- |
+| System | L4T R32.3.1 (JetPack 4.3), Ubuntu 18.04.3 |
+| Docker | 18.09.7, already installed |
+| Main disk | 28 GB, 18 GB free |
+
+- **Don't run `sudo apt upgrade`, and don't accept Ubuntu's offer to go to 20.04.** Both can break NVIDIA's system. `sudo apt update` and installing single packages are fine.
+- **Don't reflash it, and don't update Docker.** By our plan neither is needed. A reflash would erase everything on it.
+- ROS 2 Humble needs Ubuntu 22.04, so it runs in a container. The old Docker answers some newer system calls wrongly, so `robot.sh` starts containers with `seccomp=unconfined`. `docker build` can't do that. That's why there is no Dockerfile: `robot.sh install` runs a container and saves it with `docker commit`.
+
+## Start here: no motors, no battery
+
+1. Get the code. The branch is `arbaz`, not `main`:
+
+```
+sudo apt update
+sudo apt install git curl
+git clone -b arbaz https://github.com/bishowdip/SathiAi.git
+cd SathiAi/esp32-tx2/tx2
+```
+
+2. Install once. It needs internet and 8 GB free, and leaves an image of about 3 GB:
+
+```
+./robot.sh install
+```
+
+**Watch for `Yes, it runs.`** near the beginning. This is the biggest open question: whether an Ubuntu 22.04 container runs on this old kernel. If it stops there, keep the lines above it and see "If the container doesn't run" below.
+
+3. Load the ESP32's program from a laptop ([README, step 1](README.md#step-1-esp32-alone-on-your-laptop)). Then plug the ESP32 into the TX2 and try the cable:
+
+```
+./robot.sh esp32
+```
+
+You should see `motors: ok`. Hold **w**: the blue light on the ESP32 goes on. Let go: it goes off. **q** ends it.
+
+## All commands
+
+| Command | What it does |
+| --- | --- |
+| `./robot.sh install` | Builds the Docker image `sathi-robot:1`. Once |
+| `./robot.sh esp32` | Tries the ESP32 with the keyboard |
+| `./robot.sh map` | You drive by hand. It draws the map and remembers the doors |
+| `./robot.sh start` | Drives orders. Prints the links of the order page and the shop page (port 6081) |
+| `./robot.sh stop` | Stops everything |
+| `./robot.sh log` | Shows what it does |
+
+After `git pull`, stop and start again. The code is read fresh at each start. Only a change in `install_inside.sh` needs a new `install`.
+
+## What each file in `tx2/` does
+
+| File | What it does |
+| --- | --- |
+| `robot.sh` | The commands above. Runs on the TX2 itself and starts the container |
+| `install_inside.sh` | Runs once in the container: installs the ROS packages, and builds the RPLIDAR C1 driver at a fixed version |
+| `inside.sh` | Runs in the container at each start: builds `simulation/delivery_robot`, finds the ports, starts the launch file |
+| `find_ports.py` | Finds out which USB port is the ESP32 and which is the lidar |
+| `robot.launch.py` | Starts all ROS programs, for mapping or for driving |
+| `sathi_link.py` | The cable to the ESP32, without ROS. Alone it is the keyboard test |
+| `link_node.py` | Carries the messages between the cable and the ROS topics, and works out `/odom` |
+| `teach.py` | Driving by keyboard while the map is drawn. Saves the map, the doors and the paths |
+| `fastdds.xml` | Keeps the ROS messages inside the TX2, so nobody in the Wi-Fi can send `/cmd_vel` |
+| `config/robot.yaml` | The first copy of the robot's sizes. After `install` the one that counts is `~/sathi/robot.yaml` |
+
+The programs that decide are shared with the simulation, in `simulation/delivery_robot/delivery_robot/`:
+`place_node`, `drive_node`, `safety_node`, `delivery_node` and `web_node`. A change there changes both, so try it in Gazebo too.
+They know that they are on the real robot when `SATHI_CONFIG` is set.
+
+## How the TX2 talks to the ESP32
+
+One USB cable, 115200 baud, one line for each message, with a checksum: `V,0.300,-0.250*7F`.
+The [README](README.md#messages-on-the-cable) lists all messages.
+
+```
+drive_node -> /cmd_vel_raw -> safety_node -> /cmd_vel -> link_node -> USB -> ESP32 -> motors
+```
+
+- Only `safety_node` may publish `/cmd_vel`, and only `link_node` may open the ESP32's port.
+- The speed must come again and again, 20 times a second. After 0.2 s of silence the ESP32 stops the motors by itself.
+- After a stop, the ESP32 waits for one speed of 0 before it drives again.
+- The ESP32 sends the sensors, the metres that each wheel has rolled, the lid and the lock, and why it holds the motors (`/board/status`).
+- `safety_node` needs the lidar **and** all three ultrasonic sensors. Without one of them it doesn't drive.
+- `delivery_node` takes an order only when the ESP32 reports the box, so `HAVE_BOX` must be 1.
+
+## Settings to fill in
+
+**All sizes are guesses from photos. Measure them before the robot drives.**
+
+| Where | Setting | Now |
+| --- | --- | --- |
+| `~/sathi/robot.yaml` on the TX2 | `rear_x`, `front_x`, `bumper_front`, `half_width` | Guesses |
+| | `laser_x`, `laser_yaw`: where the lidar stands, and which way it looks | Guesses |
+| | `stop_gap`, `slow_gap`: stops and slows down in front of things | 0.5 m, 1.5 m |
+| `esp32/sathi_esp32/config.h` | `WHEEL_DIAMETER`, `WHEELS_APART` | 0.26 m, 0.60 m, guesses |
+| | `COUNTS_PER_TURN`: encoder pulses in one turn of the wheel, times 4 | 4000, a guess |
+| | `FULL_SPEED`: speed at full power | 0.50 m/s, a guess |
+| | `HAVE_...` and `MOTORS`: which parts are wired | All off |
+
+`~/sathi` also holds the map, the doors and the shop's key. Don't put that folder on GitHub.
+
+## Safety limits for the motors
+
+- At most **0.3 m/s** for the robot and for each wheel. Power at most **30 %** with the Cytron driver. Don't raise them to cure a wheel that doesn't turn: look for the cause.
+- First motor test with the **wheels off the ground**. Pull the USB cable while they turn: they must stop.
+- Don't put the battery on the frame's old cables before the driver is chosen and that test is done.
+- There is **no red emergency button yet**. Someone walks beside the robot and can cut the motors' battery at once.
+- It never drives backwards, because it has no sensor behind it. Leave `MAY_DRIVE_BACK` at `false`.
+- Every sensor that is still `0` in `config.h` protects nothing.
+- **The real robot can't tell people from things**, because it has no camera yet. It only stops for what is in front of it. Keep strangers and children away, stay indoors, and don't cross roads.
+
+## What is tested
+
+| Tested, all without our hardware | Not tested |
+| --- | --- |
+| The ESP32's program compiles, and passes 40 tests on a pretend board | The real ESP32, wires, sensors, encoders and motors |
+| `robot.sh` install, start, map and stop, in Docker on a PC with an Intel/AMD processor | The same on the TX2 |
+| Docker 18.09.7 downloads the ROS 2 Humble image, on a PC | Whether the image runs on the TX2's kernel |
+| The TX2's programs with a pretend robot: one map, then a delivery to each of two doors, and back home | A real corridor, and whether the TX2 is fast enough |
+| It stopped for a closed way, a stuck wheel, an open lid, the crash sensor, a silent lidar and a killed program | Stopping distances with the real weight |
+| The lidar's driver compiles | The RPLIDAR C1 itself |
+
+These were single tries. To run the 40 tests on Linux: `pip install pytest pyserial`, then `pytest esp32-tx2/tests`.
+
+## Open problems
+
+**In Gazebo, the robot was once still moving with a person 5 cm away.** That was with commit 3ac1eee. The cause isn't known yet, and it is being looked into on the simulation's side.
+Three more drives to the same door kept 50 cm or more. A fourth stopped and asked for help with "Every way is blocked", while the person stood at the side of the pavement.
+The real robot uses the same `drive_node` and `safety_node`. So until this is solved, don't let it drive by itself near people.
+
+## What is left to do on the TX2
+
+In this order. The first three need no motors:
+
+1. Run `install`, and note whether `Yes, it runs.` appears.
+2. Try the ESP32 with `./robot.sh esp32`, first alone, then with one sensor after the other.
+3. Plug in the lidar. `./robot.sh map` must then start without a port error. `./robot.sh log` shows what the lidar's driver says.
+4. Measure the robot, and fill in the settings above.
+5. Motors and encoders, with the wheels off the ground. Then slowly by hand on the floor.
+6. Draw the map of a real corridor.
+7. One order without people around, with someone beside the robot.
+
+Still missing in the programs: camera and people detection, battery volts, red button, buzzer, and starting by itself after switching on.
+
+### If the container doesn't run
+
+Send the group the last lines of `./robot.sh install`. Don't update anything yet. There are two ways to go on, and both are untested:
+
+- Try the Humble images that [jetson-containers](https://github.com/dusty-nv/jetson-containers) offers for JetPack 4. They are made for L4T R32.7, not for our R32.3.1.
+- Reflash the TX2 with a newer JetPack 4. This erases everything on it, so the whole group decides, after a backup.
+
+## Working in the branch
+
+```
+git switch arbaz
+git pull
+```
+
+Change something, try it, and update [PROGRESS.md](../PROGRESS.md) in the same commit. A pin that changes in `config.h` must also change in [wiring-guide](../wiring-guide/README.md) and [wiring-3d](../wiring-3d/index.html).
+This repository is public: no passwords, no shop key, and no photos of people.

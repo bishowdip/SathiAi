@@ -6,6 +6,8 @@ The ESP32 has the last word: it stops the motors by itself when the TX2 goes sil
 **Nothing here has run on the real boards yet.** The ESP32's program and its link pass 40 tests on a pretend board.
 With a pretend robot in a pretend corridor, the TX2's programs drew the map and delivered an order. See "What is tested" below.
 
+**Taking over the work on the TX2?** Read [TX2-HANDOFF.md](TX2-HANDOFF.md): the files, the settings, what is tested and what is left to do.
+
 **On the TX2, begin with [SURU.md](SURU.md)** (in Nepali): install, connect the ESP32, draw the map, drive orders.
 
 | File | What it is |
