@@ -11,7 +11,8 @@ import json
 import math
 
 from delivery_robot.common import (
-    body_distance, clamp, FRONT_X, KEEP, ROBOT, run, scan_points, shortest, STREET, to_floor, to_robot)
+    body_distance, clamp, FRONT_X, KEEP, REAR_X, ROBOT, run, scan_points, shortest, STREET, to_floor, to_robot)
+from delivery_robot.movers import Movers
 from delivery_robot.place_node import find_place, WallMap
 from geometry_msgs.msg import PoseArray, Twist
 from nav_msgs.msg import OccupancyGrid, Path
@@ -27,12 +28,15 @@ LANES = [0.0, 0.2, -0.2, 0.35, -0.35, 0.5, -0.5, 0.65, -0.65, 0.8, -0.8]    # me
 LANE_ROOM = ROBOT['half_width'] + 0.10
 LOOK = 2.4              # metres ahead to choose the lane
 TARGET = 0.75           # metres ahead to steer for
-KEEP_AWAY = ROBOT.get('keep_away', 0.05)    # metres to keep free round the body
+KEEP_AWAY = ROBOT.get('keep_away', 0.05)    # metres to keep free round the body, when it creeps
+HURRY = 0.75            # ... and so much more for each m/s that it is faster than that
 ARRIVED = 0.07          # metres
 PERSON_NEAR, PERSON_SIDE = 1.9, 0.7    # metres along the way, and beside it
 PERSON_GONE = 1.5       # seconds without seeing the person before it goes on
 PERSON_STANDS = 4.0     # seconds on the same spot: then it may go round this person
-PERSON_BESIDE = 8.0     # seconds that the lidar alone may follow a person the camera can't see any more
+PERSON_CLOSE = 0.5      # metres along the way: before that, it may still find a lane round this person
+PERSON_BESIDE = 8.0     # seconds that the lidar alone may follow a person the camera can't see
+PERSON_ROAD = 0.6       # metres: on the road it stops only for someone right in front of it
 ROAD_FREE = 2.0         # seconds without movement before it crosses
 V, W = [a.ravel() for a in np.meshgrid([0.08, 0.16, 0.22, SPEED], np.linspace(-0.9, 0.9, 19))]
 STEPS = np.arange(1, 13) * 0.17     # 2 seconds ahead
@@ -48,6 +52,12 @@ def futures():
 FX, FY, FT = futures()
 
 
+def on_road(spot):
+    """Return True if a place on the map is on the road, where cars drive."""
+    x0, y0, x1, y1 = STREET.get('road', (0, 0, 0, 0))
+    return x0 < spot[0] < x1 and y0 < spot[1] < y1
+
+
 def choose_steer(points, target):
     """Return the best (forward, turning) to a target, or None if every steer would touch something."""
     near = points[np.hypot(points[:, 0], points[:, 1]) < 1.4]
@@ -57,7 +67,7 @@ def choose_steer(points, target):
         room = body_distance(np.stack([c * dx + s * dy, -s * dx + c * dy], -1)).min((1, 2))
     else:
         room = np.full(len(V), 9.0)
-    good = room > KEEP_AWAY
+    good = room > KEEP_AWAY + HURRY * (V - V.min())        # the nearer, the slower
     if not good.any():
         return None
     ex, ey, et = FX[:, -1], FY[:, -1], FT[:, -1]
@@ -114,7 +124,8 @@ class DriveNode(Node):
         super().__init__('drive_node')
         self.way, self.route_id, self.walls = None, '', None
         self.points, self.scan_time = np.empty((0, 2)), None
-        self.people = []            # (place, when the camera last saw them, where they stand, since when)
+        self.people = []            # (place, when the camera last saw them, where they stand, since when, last walked)
+        self.movers = Movers()
         self.old_road, self.road_moved, self.crossing = [], None, None
         self.lane, self.lane_time = 0.0, 0.0
         self.state, self.turning_home = 'idle', False
@@ -149,46 +160,77 @@ class DriveNode(Node):
             self.back_until = self.now() + 2.5
 
     def on_scan(self, msg):
+        """Remember what the lidar sees. Whatever walks counts as a person, also where the camera doesn't look."""
         self.points, self.scan_time = scan_points(msg), self.now()
+        place, start = find_place(self.buffer), find_place(self.buffer, start='odom')
+        if place is None or start is None or self.walls is None:
+            return
+        loose = self.points[self.walls.distance(to_floor(place, self.points)) > 0.15]
+        lidar = (*to_floor(start, [[ROBOT['laser_x'], 0.0]])[0], start[2] + ROBOT.get('laser_yaw', 0.0))
+        came = self.movers.look(self.now(), lidar, msg, to_floor(start, loose))
+        for spot in to_floor(place, to_robot(start, came)):
+            if not on_road(spot):       # there it is a car, and road_ahead takes care of it
+                self.remember(spot, walked=True)
 
     def on_people(self, msg):
         """Remember where the camera sees people."""
-        place, now = find_place(self.buffer), self.now()
+        place = find_place(self.buffer)
         if place is None:
             return
+        eye = to_floor(place, [[ROBOT['camera_x'], 0.0]])[0]
+
+        def direction(spot):
+            return math.atan2(spot[1] - eye[1], spot[0] - eye[0])
         for p in msg.poses:
             spot = to_floor(place, [[p.position.x, p.position.y]])[0]
-            old = next((p for p in self.people if math.dist(p[0], spot) < 0.6), (spot, now, spot, now))
-            self.people = [p for p in self.people if math.dist(p[0], spot) >= 0.6] + [(spot, now, *old[2:])]
+            # Whoever it knows already in this direction is the same person. The lidar knows better how far away
+            same = [q for q in self.people if abs(shortest(direction(q[0]) - direction(spot))) < 0.2]
+            self.remember(min((q[0] for q in same), key=lambda q: math.dist(q, eye)) if same else spot)
+
+    def remember(self, spot, walked=False):
+        """Someone is here. If it knows this person already, the place that it follows with the lidar stays."""
+        now = self.now()
+        self.people = [p for p in self.people if now - max(p[1], p[4]) < PERSON_BESIDE]
+        known = min(self.people, key=lambda p: math.dist(p[0], spot), default=None)
+        if known is None or math.dist(known[0], spot) >= 0.6:
+            self.people.append((spot, -99.0 if walked else now, spot, now, now if walked else -99.0))
+        else:
+            place, seen, stood, since, moved = known
+            self.people = [p for p in self.people if p is not known]
+            self.people.append((place, seen, stood, since, now) if walked else (place, now, stood, since, moved))
 
     def follow_people(self, place, floor):
         """The camera only looks ahead. The lidar keeps an eye on a person who is beside the robot."""
         now, kept = self.now(), []
         loose = floor[self.walls.distance(floor) > 0.15] if len(floor) else floor
-        for spot, seen, stood, since in self.people:
+        for spot, seen, stood, since, moved in self.people:
             near = loose[np.hypot(*(loose - spot).T) < 0.35] if len(loose) else loose
             x, y = to_robot(place, [spot])[0]
             in_view = abs(math.atan2(y, x - ROBOT['camera_x'])) < 0.5
-            if now - seen < PERSON_GONE or (len(near) >= 2 and not in_view and now - seen < PERSON_BESIDE):
+            known = now - moved if in_view else now - max(seen, moved)
+            if now - seen < PERSON_GONE or (len(near) >= 2 and known < PERSON_BESIDE):
                 spot = near.mean(0) if len(near) >= 2 else spot
                 if math.dist(spot, stood) > 0.25:       # it walked
                     stood, since = spot, now
-                kept.append((spot, seen, stood, since))
+                kept.append((spot, seen, stood, since, moved))
         self.people = kept
 
     def person_in_way(self, place):
         """
         Return 'walks' or 'stands' if a person is near the lane that the robot takes, or None.
 
-        For a person who walks, the middle of the way and the robot itself count too. Someone who only
-        stands there may be near the robot, if it drives away from them.
+        For a person who walks, the middle of the way and the robot itself count too, unless they are behind
+        it. Someone who only stands there may be near the robot, if it drives away from them.
         """
-        part = slice(self.way.i, self.way.i + int((PERSON_NEAR + FRONT_X) / 0.05))
+        reach = PERSON_ROAD if on_road(place) or on_road(to_floor(place, [[FRONT_X, 0.0]])[0]) else PERSON_NEAR
+        part = slice(self.way.i, self.way.i + int((reach + FRONT_X) / 0.05))
         line = self.way.points[part]
         lane, found = line + self.way.left[part] * self.lane, None
-        for person, _, _, since in self.people:
+        close = lane[:int((PERSON_CLOSE + FRONT_X) / 0.05)]
+        for person, _, _, since, _ in self.people:
             stands = self.now() - since > PERSON_STANDS
-            gap = np.hypot(*((lane if stands else np.vstack([lane, line, [place[:2]]])) - person).T)
+            behind = to_robot(place, [person])[0][0] < REAR_X
+            gap = np.hypot(*((close if stands else lane if behind else np.vstack([lane, line, [place[:2]]])) - person).T)
             if gap.min() < PERSON_SIDE and not (stands and gap.min() > math.dist(person, place[:2]) - 0.05):
                 if not stands:
                     return 'walks'
@@ -232,29 +274,39 @@ class DriveNode(Node):
         return False
 
     def choose_lane(self, place, floor):
-        """Return how far beside the path to drive: the nearest lane with nothing standing in it."""
+        """
+        Return how far beside the path to drive: the nearest lane with nothing standing in it. If none is
+        free all the way, take the one that is free the longest, and look again on the way.
+        """
         ahead = self.way.i + int(FRONT_X / 0.05)
         part = slice(ahead, ahead + int(LOOK / 0.05), 2)
         line, left = self.way.points[part], self.way.left[part]
         if not len(line):
             return 0.0
         near = floor[np.hypot(floor[:, 0] - place[0], floor[:, 1] - place[1]) < LOOK + 1.2]
-        standing = [p for p, _, _, since in self.people if self.now() - since > PERSON_STANDS]
-        free = {}
+        here = float(np.dot(np.array(place[:2]) - self.way.points[self.way.i], self.way.left[self.way.i]))
+        metres = 0.1 * np.arange(len(line))
+        room = LANE_ROOM - 0.07 * np.clip(1 - metres / 0.8, 0, 1)       # right at the robot, a bit less is enough
+        standing = [p for p, _, _, since, _ in self.people if self.now() - since > PERSON_STANDS]
+        free = {}       # metres
         for lane in LANES:
             # At its end the lane comes back to the path, to stop at the right spot
             rest = (len(self.way.points) - 1 - np.arange(ahead, ahead + int(LOOK / 0.05), 2)[:len(line)]) * 0.05
-            spot = line + left * (lane * np.clip(rest / 0.8, 0, 1))[:, None]
-            room = np.hypot(near[:, None, 0] - spot[:, 0], near[:, None, 1] - spot[:, 1]).min(initial=9.0)
-            free[lane] = room > LANE_ROOM and all(
-                np.hypot(*(spot - p).T).min() > PERSON_SIDE + 0.05 for p in standing)
-        if free[self.lane] and (self.lane == 0.0 or self.now() - self.lane_time < 2.0):
+            beside = here + (lane - here) * np.clip(metres / 0.8, 0, 1)      # it begins where the robot is now
+            spot = line + left * (beside * np.clip(rest / 0.8, 0, 1))[:, None]
+            gap = np.hypot(near[:, None, 0] - spot[:, 0], near[:, None, 1] - spot[:, 1]).min(0, initial=9.0)
+            good = gap > room
+            for p in standing:
+                good &= np.hypot(*(spot - p).T) > PERSON_SIDE + 0.05
+            free[lane] = LOOK if good.all() else metres[np.argmin(good)]
+        longest = max(free.values())
+        if longest < 0.2:
             return self.lane
-        good = [lane for lane in LANES if free[lane]]
-        if not good:
+        if free[self.lane] == longest and (self.lane == 0.0 or self.now() - self.lane_time < 2.0):
             return self.lane
+        good = [lane for lane in LANES if free[lane] == LOOK or longest < LOOK and free[lane] > longest - 0.15]
         # The middle is best, but don't jump from one side to the other
-        best = min(good, key=lambda lane: abs(lane) + 0.4 * abs(lane - self.lane))
+        best = min(good, key=lambda lane: abs(lane) + 0.4 * abs(lane - here))
         if best != self.lane:
             self.lane_time = self.now()
         return best

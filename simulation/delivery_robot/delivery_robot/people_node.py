@@ -17,6 +17,7 @@ from sensor_msgs.msg import Image, LaserScan
 VIEW = 1.2          # radians: how wide the camera sees
 MIN_SCORE = 0.35
 FARTHEST = 5.0      # metres
+WIDTH = 0.25, 0.9   # metres: no person looks narrower or wider than this
 
 
 class PeopleNode(Node):
@@ -46,7 +47,11 @@ class PeopleNode(Node):
             if score < MIN_SCORE:
                 continue
             a, b = (math.atan2(msg.width / 2 - x, focus) for x in (right, left))
-            hits = far[(angles > a - 0.03) & (angles < b + 0.03) & (far < FARTHEST)]
+            # Someone may stand behind a box, which the lidar can't see over. But who looks small is far away
+            nearest, farthest = 0.0, FARTHEST
+            if left > 2 and right < msg.width - 2:      # the picture shows the whole person
+                nearest, farthest = WIDTH[0] / (b - a), min(WIDTH[1] / (b - a), FARTHEST)
+            hits = far[(angles > a - 0.03) & (angles < b + 0.03) & (far > nearest) & (far < farthest)]
             if not hits.size:
                 continue
             d, angle = float(np.percentile(hits, 10)), (a + b) / 2

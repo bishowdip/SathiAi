@@ -42,11 +42,27 @@ Under *Test the robot* on the shop page you can send a person across, or block t
 | Driving: follows the way, goes round things, waits | `drive_node.py` |
 | Place: where am I, am I sure? (with AMCL) | `place_node.py` |
 | People: camera and lidar together | `people_node.py` |
+| What walks, seen by the lidar alone | `movers.py`, used by `drive_node.py` |
 | Route: cheapest way, another one if blocked | `route.py` |
 | Delivery, Order and Box | `delivery_node.py` |
 | Web pages | `web_node.py` |
 
 Only in the simulation: `virtual_esp32.py`, `street_life.py` (man, car, customer), `survey.py`, `trials.py`.
+
+## Many tries without Gazebo
+
+`quick/street.py` drives whole orders with the same programs, but it calculates the street, the sensors and the
+people itself. It needs no ROS and no Docker, and an order takes about a second instead of minutes:
+
+```
+pip install numpy opencv-python PyYAML
+python3 simulation/quick/street.py            # the man of the simulation steps in front of the robot
+python3 simulation/quick/street.py wild 100   # a man who walks where he likes, 100 orders
+python3 simulation/quick/street.py nobody     # nobody there: it must not wait for anyone
+```
+
+Use it after each change of `drive_node`, `people_node` or `safety_node`. It can't show slipping wheels, real
+pictures or a computer that is too slow, so try the change in Gazebo too.
 
 `config/street.yaml` holds the street, doors and paths. After a change, run `python make_world.py`, then
 draw a new map: `docker exec ros2-docker-sandbox-ros-1 bash /home/ubuntu/sathi_ws/src/delivery_robot/run.sh map`.

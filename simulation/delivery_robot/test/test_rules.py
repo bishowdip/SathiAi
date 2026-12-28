@@ -101,7 +101,7 @@ def watcher(lane, person, seen, since=9.0, now=10.0):
     from types import SimpleNamespace
     from delivery_robot import drive_node as d
     way = d.Way([(0.0, 0.0), (6.0, 0.0)], None)
-    me = SimpleNamespace(way=way, lane=lane, people=[(np.array(person), seen, np.array(person), since)], now=lambda: now,
+    me = SimpleNamespace(way=way, lane=lane, people=[(np.array(person), seen, np.array(person), since, -99.0)], now=lambda: now,
                          walls=SimpleNamespace(distance=lambda p: np.full(len(p), 9.0)))
 
     def look(place, floor):
@@ -124,11 +124,80 @@ def test_remembers_a_person_beside_it():
 
 def test_goes_round_someone_who_stands_there():
     from delivery_robot import drive_node as d
+    assert watcher(0.0, (1.0, 0.3), 10.0, since=0.0)((0, 0, 0), [])     # so near, it has to stop
     look = watcher(0.0, (1.5, 0.3), 10.0, since=0.0)
-    assert look((0, 0, 0), [])
     look.me.lane = d.DriveNode.choose_lane(look.me, (0, 0, 0), np.empty((0, 2)))
     assert look.me.lane < 0 and not look((0, 0, 0), [])
     assert watcher(0.0, (1.5, 0.3), 10.0)((0, 0, 0), [])        # a walking person has right of way
+
+
+def turn_of_the_lidar(lidar, legs, box=None):
+    """Return what the lidar sees in a room of 8 x 8 m, with legs (x, y) of 11 cm and a box (x, y) of 40 cm."""
+    from types import SimpleNamespace
+    x, y, yaw = lidar
+    angles = np.linspace(-math.pi, math.pi, 500, endpoint=False) + 0.001        # no beam exactly along a wall
+    dx, dy = np.cos(angles + yaw), np.sin(angles + yaw)
+    far = np.minimum((np.sign(dx) * 4 - x) / dx, (np.sign(dy) * 4 - y) / dy)
+    for a, b in legs:
+        along = dx * (a - x) + dy * (b - y)
+        inside = 0.055 ** 2 - ((a - x) ** 2 + (b - y) ** 2 - along ** 2)
+        far = np.where((inside > 0) & (along > 0), np.minimum(far, along - np.sqrt(np.maximum(inside, 0))), far)
+    if box:
+        sides = np.sort([(box[0] + side - x) / dx for side in (-0.2, 0.2)], 0), np.sort([(box[1] + side - y) / dy for side in (-0.2, 0.2)], 0)
+        near, back = np.maximum(sides[0][0], sides[1][0]), np.minimum(sides[0][1], sides[1][1])
+        far = np.where((near < back) & (near > 0), np.minimum(far, near), far)
+    points = np.stack([x + far * dx, y + far * dy], 1)
+    loose = points[np.abs(points).max(1) < 3.9]         # all that is no wall
+    return SimpleNamespace(ranges=far, angle_min=angles[0], angle_increment=2 * math.pi / 500), loose
+
+
+def what_walked(legs, box=None, speed=0.28, turning=0.2, seconds=5.0):
+    """Drive a robot past legs(t) and a box, and return all places where the Driving agent saw something walk."""
+    from delivery_robot.movers import Movers
+    movers, found, x, y, yaw = Movers(), [], -1.5, -0.6, 0.0
+    for i in range(round(seconds * 10)):
+        x, y, yaw = x + 0.1 * speed * math.cos(yaw), y + 0.1 * speed * math.sin(yaw), yaw + 0.1 * turning * math.sin(i / 8)
+        feet = legs(i / 10)
+        found += [(i / 10, *spot) for spot in movers.look(i / 10, (x, y, yaw), *turn_of_the_lidar((x, y, yaw), feet, box))]
+    return found
+
+
+def test_a_box_and_someone_who_stands_there_do_not_walk():
+    assert not what_walked(lambda t: [(1.0, 0.9), (1.0, 1.1)], box=(0.0, 0.1))
+
+
+def test_the_lidar_sees_who_walks_beside_the_robot():
+    found = what_walked(lambda t: [(0.8, 2.0 - 0.5 * t), (0.8, 2.2 - 0.5 * t)], box=(0.0, 0.1))
+    assert found and found[0][0] < 1.6                                  # soon after he begins
+    assert all(math.dist(spot, (0.8, 2.1 - 0.5 * t)) < 0.35 for t, *spot in found)
+
+
+def test_a_person_behind_a_box_is_not_at_the_box():
+    from types import SimpleNamespace
+    from delivery_robot import people_node as p
+    focus = 212 / math.tan(p.VIEW / 2)
+    half = 0.25 / 3.0 * focus                   # someone 50 cm wide, 3 m away
+    out = []
+    me = SimpleNamespace(yolo=SimpleNamespace(find=lambda _: [(212 - half, 20, 212 + half, 200, 0.9)]),
+                         people=SimpleNamespace(publish=lambda m: out.append(
+                             [q.position.x - p.ROBOT['camera_x'] for q in m.poses])))
+    picture = p.Image(height=240, width=424, encoding='bgr8', data=bytes(240 * 424 * 3))
+    box = [(p.ROBOT['camera_x'] + 0.8, y) for y in np.linspace(-0.2, 0.2, 40)]
+    legs = [(p.ROBOT['camera_x'] + 3.0, y) for y in (-0.1, -0.08, 0.08, 0.1)]
+    for points in (box + legs, box):
+        me.points = np.array(points)
+        p.PeopleNode.on_picture(me, picture)
+    assert len(out[0]) == 1 and abs(out[0][0] - 3.0) < 0.1
+    assert out[1] == []                         # hidden behind the box: the lidar can't say where
+
+
+def test_keeps_to_its_own_side_of_a_box():
+    from delivery_robot import drive_node as d
+    look = watcher(-0.5, (5.9, 0.0), 0.0)
+    look.me.lane_time = 0.0
+    box = np.array([(x, y) for x in (1.53, 1.7, 1.88) for y in (-0.22, -0.05, 0.12)])
+    assert d.DriveNode.choose_lane(look.me, (1.0, 0.4, 0.0), box) > 0
+    assert d.DriveNode.choose_lane(look.me, (1.0, -0.4, 0.0), box) < 0
 
 
 def board(guard, t, seconds, lid):
