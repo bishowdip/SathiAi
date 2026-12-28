@@ -2,10 +2,12 @@
 # robot.sh runs this once inside a new container: it installs all that the robot needs.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
+# The ROS server can be so slow over IPv6 that the download hangs. Over IPv4 it was fine
+printf 'Acquire::ForceIPv4 "true";\nAcquire::Retries "5";\n' > /etc/apt/apt.conf.d/80sathi
 apt-get update
 apt-get install -y --no-install-recommends \
   build-essential ca-certificates git python3-colcon-common-extensions \
-  python3-numpy python3-opencv python3-serial python3-yaml \
+  python3-numpy python3-opencv python3-serial python3-yaml tini \
   ros-humble-nav2-amcl ros-humble-nav2-lifecycle-manager ros-humble-nav2-map-server \
   ros-humble-rmw-fastrtps-cpp ros-humble-slam-toolbox ros-humble-tf2-ros
 

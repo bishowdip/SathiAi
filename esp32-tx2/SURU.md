@@ -2,7 +2,7 @@
 
 Yo guide hamro TX2 ko lagi ho: JetPack 4.3, Ubuntu 18.04, Docker 18.09.7, 18 GB khali.
 
-**Asli TX2 ma yo ahile samma kasaile chalayeko chhaina.** Kunai step ma arkai kura dekhiyo bhane tyahi rokinuhos ra screen ko photo pathaunuhos.
+**Step 1 ra Step 2 hamro asli TX2 ma chaleko chha (28 December 2026).** Asli ESP32 ra motor sanga ahile samma test bhayeko chhaina. Kunai step ma arkai kura dekhiyo bhane tyahi rokinuhos ra screen ko photo pathaunuhos.
 
 ## Pahila yo padhnuhos
 
@@ -28,12 +28,22 @@ cd SathiAi/esp32-tx2/tx2
 ```
 
 Yesle sathi ko password sodhna sakchha. Type garda password dekhindaina, tyo thik ho.
-Internet ko speed anusar 20 minute dekhi 1 ghanta lagna sakchha. Kareeb 3 GB thau linchha.
+Internet ko speed anusar 20 minute dekhi 1 ghanta lagna sakchha. Kareeb 2 GB thau linchha.
 
 - Suru ma **`Yes, it runs.`** dekhinu parchha. Yo sabai bhanda mukhya check ho: ROS 2 yo TX2 ma chalchha ki chaldaina.
 - `STOP: ROS 2 Humble does not run here` aayo bhane photo pathaunuhos. Aru kehi nagarnuhos.
 - Internet katiyo bhane tyahi command feri chalaunuhos.
 - Antya ma `Ready.` dekhinchha.
+
+## Step 2b. Lidar matra herne
+
+RPLIDAR lai TX2 ko USB ma lagaunuhos. ESP32 chahidaina.
+
+```
+./robot.sh lidar
+```
+
+Dekhieko link browser ma kholnuhos. Nilo thopla le kotha ko bhitta dekhauchha. Banda garna **Ctrl+C** thichnuhos.
 
 ## Step 3. ESP32 lai TX2 sanga jodne
 

@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lidar test</title>
+<style>body{margin:0;font:16px/1.45 system-ui,sans-serif;color:#22282f;background:#f4f5f7}main{max-width:640px;margin:0 auto;padding:18px}
+h1{font-size:22px;margin:4px 0}p{margin:6px 0 10px}.soft{color:#66707b;font-size:14px}#text{min-height:3em}canvas{width:100%;display:block;border:1px solid #dde1e6;border-radius:10px;background:#fff}</style>
+<main><h1>Lidar test</h1><p id="text" role="status">Waiting for the robot</p>
+<canvas id="c" width="1200" height="1200" aria-label="What the lidar sees, from above"></canvas>
+<p class="soft">Seen from above. The lidar is in the middle, and ahead is at the top. The circles are 1 m apart.</p>
+<p class="soft"><b>Which way does it look?</b> Stand 1 m in front of the robot. You must appear at the top. If you are at the bottom, write <code>laser_yaw: 3.1416</code> into <code>~/sathi/robot.yaml</code>. If you are at the left: <code>-1.5708</code>. At the right: <code>1.5708</code>.</p></main>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),M=c.width/2;
+function draw(points){const far=points.map(p=>Math.hypot(...p)).sort((a,b)=>a-b)[Math.floor(points.length*.95)]||3;
+const metres=Math.min(12,Math.max(2,Math.ceil(far*1.1))),k=M/metres;g.clearRect(0,0,c.width,c.height);
+g.strokeStyle='#dde1e6';g.lineWidth=2;for(let r=1;r<=metres;r++){g.beginPath();g.arc(M,M,r*k,0,7);g.stroke()}
+g.fillStyle='#e8820c';g.beginPath();g.moveTo(M,M-26);g.lineTo(M-17,M+16);g.lineTo(M+17,M+16);g.fill();
+g.fillStyle='#2a6fc9';for(const [x,y] of points)g.fillRect(M-y*k-3.5,M-x*k-3.5,7,7)}
+async function look(){let s;try{s=await(await fetch('/scan')).json()}catch{document.getElementById('text').textContent='No connection to the robot';return}
+document.getElementById('text').textContent=s.text;draw(s.points)}
+look();setInterval(look,200);
+</script></html>

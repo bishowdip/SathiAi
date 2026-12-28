@@ -1,8 +1,9 @@
 #!/bin/bash
 # The one command for the real robot. Run it on the TX2:
 #
-#   ./robot.sh install   once: put ROS 2 and the lidar's driver into a Docker image (about 3 GB)
+#   ./robot.sh install   once: put ROS 2 and the lidar's driver into a Docker image (about 2 GB)
 #   ./robot.sh esp32     try the ESP32 alone, with the keyboard
+#   ./robot.sh lidar     try the lidar alone, with a picture in the browser
 #   ./robot.sh map       once for each place: drive by hand, draw the map, mark the doors
 #   ./robot.sh start     drive orders
 #   ./robot.sh stop      stop everything
@@ -59,15 +60,18 @@ data() {
 }
 
 # inside MORE_DOCKER_OPTIONS... -- WHAT...
+# To stop, all programs get the same signal as from Ctrl+C (SIGINT). Only then does the lidar's driver
+# switch its motor off. tini passes the signal on. Docker's own --init is the same program, but
+# Docker 18.09 puts it into /dev, and there -v /dev:/dev hides it.
 inside() {
   local options=()
   while [ "$1" != -- ]; do options+=("$1"); shift; done
   shift
-  "${DOCKER[@]}" run --rm --name sathi --network host "${OLD_DOCKER[@]}" --init \
+  "${DOCKER[@]}" run --rm --name sathi --network host "${OLD_DOCKER[@]}" --stop-signal SIGINT \
     --user "$(id -u):$(id -g)" --group-add "$(getent group dialout | cut -d: -f3)" \
     -v /dev:/dev --device-cgroup-rule 'c 188:* rmw' --device-cgroup-rule 'c 166:* rmw' \
     -v "$CODE:/code:ro" -v "$DATA:/data" --env-file "$DATA/shop_key" -e SATHI_CONFIG=/data -e HOME=/tmp \
-    "${options[@]}" "$IMAGE" bash /code/esp32-tx2/tx2/inside.sh "$@"
+    "${options[@]}" "$IMAGE" tini -g -- bash /code/esp32-tx2/tx2/inside.sh "$@"
 }
 
 ready() {
@@ -101,9 +105,13 @@ start() {
 case "${1:-}" in
   install) install ;;
   esp32) ready; inside -it -- esp32 ;;
+  lidar)
+    ready
+    say "Open http://$(hostname -I | cut -d' ' -f1):$PORT in a browser in the same Wi-Fi. Ctrl+C ends it."
+    inside $([ -t 0 ] && echo -it) -- lidar ;;
   map) ready; inside -it -- map ;;
   start) start ;;
-  stop) "${DOCKER[@]}" stop -t 5 sathi >/dev/null 2>&1 && echo "Stopped." || echo "It was not running." ;;
+  stop) "${DOCKER[@]}" stop -t 10 sathi >/dev/null 2>&1 && echo "Stopped." || echo "It was not running." ;;
   log) tail -n 40 -f "$DATA/log.txt" ;;
-  *) sed -n '2,12s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" ;;
+  *) sed -n '2,13s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" ;;
 esac

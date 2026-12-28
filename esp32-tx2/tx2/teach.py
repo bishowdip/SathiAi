@@ -103,8 +103,11 @@ class Teacher(Node):
         self.create_subscription(String, '/safety/status', self.on_safety, 10)
 
     def on_safety(self, msg):
-        if msg.data != self.safety and msg.data not in ('driving', 'standing still'):
+        good = ('driving', 'standing still')
+        if msg.data not in good and msg.data != self.safety:
             print('  ' + msg.data)
+        elif msg.data in good and self.safety not in good:
+            print('  all is well, you can drive')
         self.safety = msg.data
 
     def drive(self):

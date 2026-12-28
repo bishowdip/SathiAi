@@ -3,7 +3,8 @@
 For bishowdip, and for anyone else who goes on from here. Updated: 28 December 2026.
 
 The ESP32's program and the TX2's programs are written, and they work together on a normal computer.
-**Nothing has run on the real TX2, ESP32, motors or lidar yet.** Your part begins there.
+**On the real TX2, the install, the lidar and all programs run** (28 December 2026), so far with a pretend ESP32.
+The real ESP32, sensors and motors have not been tried yet.
 
 - [SURU.md](SURU.md): the same steps for a beginner, in Roman Nepali
 - [README.md](README.md): the ESP32, its pins, and the messages on the cable
@@ -54,7 +55,8 @@ Steps 1, 3 and 4 can go on at the same time. Nobody has to wait for the motors b
 | --- | --- |
 | System | L4T R32.3.1 (JetPack 4.3), Ubuntu 18.04.3 |
 | Docker | 18.09.7, already installed |
-| Main disk | 28 GB, 18 GB free |
+| Main disk | 28 GB, 16 GB free after the install |
+| Lidar | RPLIDAR C1, firmware 1.02. It reports good health |
 
 - **Don't run `sudo apt upgrade`, and don't accept Ubuntu's offer to go to 20.04.** Both can break NVIDIA's system. `sudo apt update` and installing single packages are fine.
 - **Don't reflash it, and don't update Docker.** By our plan neither is needed. A reflash would erase everything on it.
@@ -71,13 +73,15 @@ git clone -b arbaz https://github.com/bishowdip/SathiAi.git
 cd SathiAi/esp32-tx2/tx2
 ```
 
-2. Install once. It needs internet and 8 GB free, and leaves an image of about 3 GB:
+2. Install once. It needs internet and 8 GB free, takes about 15 minutes, and leaves an image of about 2 GB:
 
 ```
 ./robot.sh install
 ```
 
-**Watch for `Yes, it runs.`** near the beginning. This is the biggest open question: whether an Ubuntu 22.04 container runs on this old kernel. If it stops there, keep the lines above it and see "If the container doesn't run" below.
+`Yes, it runs.` appears near the beginning: the Ubuntu 22.04 container runs on this old kernel.
+
+`robot.sh` asks for the TX2's password, unless your user is in the group `docker`. Ours is. So keep the password of `sathi` secret: whoever has it controls the whole TX2.
 
 3. Load the ESP32's program from a laptop ([README, step 1](README.md#step-1-esp32-alone-on-your-laptop)). Then plug the ESP32 into the TX2 and try the cable:
 
@@ -93,6 +97,7 @@ You should see `motors: ok`. Hold **w**: the blue light on the ESP32 goes on. Le
 | --- | --- |
 | `./robot.sh install` | Builds the Docker image `sathi-robot:1`. Once |
 | `./robot.sh esp32` | Tries the ESP32 with the keyboard |
+| `./robot.sh lidar` | Tries the lidar alone. Shows its picture in the browser |
 | `./robot.sh map` | You drive by hand. It draws the map and remembers the doors |
 | `./robot.sh start` | Drives orders. Prints the links of the order page and the shop page (port 6081) |
 | `./robot.sh stop` | Stops everything |
@@ -108,6 +113,7 @@ After `git pull`, stop and start again. The code is read fresh at each start. On
 | `install_inside.sh` | Runs once in the container: installs the ROS packages, and builds the RPLIDAR C1 driver at a fixed version |
 | `inside.sh` | Runs in the container at each start: builds `simulation/delivery_robot`, finds the ports, starts the launch file |
 | `find_ports.py` | Finds out which USB port is the ESP32 and which is the lidar |
+| `lidar_view.py`, `lidar.html` | The lidar's picture in the browser, to test it alone |
 | `robot.launch.py` | Starts all ROS programs, for mapping or for driving |
 | `sathi_link.py` | The cable to the ESP32, without ROS. Alone it is the keyboard test |
 | `link_node.py` | Carries the messages between the cable and the ROS topics, and works out `/odom` |
@@ -163,14 +169,15 @@ drive_node -> /cmd_vel_raw -> safety_node -> /cmd_vel -> link_node -> USB -> ESP
 
 ## What is tested
 
-| Tested, all without our hardware | Not tested |
+| Tested | Not tested |
 | --- | --- |
 | The ESP32's program compiles, and passes 40 tests on a pretend board | The real ESP32, wires, sensors, encoders and motors |
-| `robot.sh` install, start, map and stop, in Docker on a PC with an Intel/AMD processor | The same on the TX2 |
-| Docker 18.09.7 downloads the ROS 2 Humble image, on a PC | Whether the image runs on the TX2's kernel |
-| The TX2's programs with a pretend robot: one map, then a delivery to each of two doors, and back home | A real corridor, and whether the TX2 is fast enough |
+| On the TX2: `robot.sh` install, lidar and stop. Also the programs behind map and start, with the real lidar and a pretend ESP32 | `robot.sh` map and start with the real ESP32 |
+| On the TX2: all small tests, 55 of 55 | |
+| The TX2's programs with a pretend robot: one map, then a delivery to each of two doors, and back home | A real corridor |
+| The TX2 is fast enough while the robot stands: a quarter busy while it draws a map, 40 % busy with all programs of `start` | The same while it drives |
 | It stopped for a closed way, a stuck wheel, an open lid, the crash sensor, a silent lidar and a killed program | Stopping distances with the real weight |
-| The lidar's driver compiles | The RPLIDAR C1 itself |
+| The RPLIDAR C1: 10 turns a second, 720 beams. Its motor stops at `./robot.sh stop` | The lidar on the moving robot |
 
 These were single tries. To run the 40 tests on Linux: `pip install pytest pyserial`, then `pytest esp32-tx2/tests`.
 
@@ -184,22 +191,15 @@ The real robot uses the same `drive_node` and `safety_node`. So until this is so
 
 In this order. The first three need no motors:
 
-1. Run `install`, and note whether `Yes, it runs.` appears.
+1. Done: `install`.
 2. Try the ESP32 with `./robot.sh esp32`, first alone, then with one sensor after the other.
-3. Plug in the lidar. `./robot.sh map` must then start without a port error. `./robot.sh log` shows what the lidar's driver says.
+3. Done: the lidar's picture with `./robot.sh lidar`, without the ESP32. Next, plug both in: `./robot.sh map` must start without a port error. The TX2 has only one normal USB port, so this needs the USB hub. `./robot.sh log` shows what the lidar's driver says.
 4. Measure the robot, and fill in the settings above.
 5. Motors and encoders, with the wheels off the ground. Then slowly by hand on the floor.
 6. Draw the map of a real corridor.
 7. One order without people around, with someone beside the robot.
 
 Still missing in the programs: camera and people detection, battery volts, red button, buzzer, and starting by itself after switching on.
-
-### If the container doesn't run
-
-Send the group the last lines of `./robot.sh install`. Don't update anything yet. There are two ways to go on, and both are untested:
-
-- Try the Humble images that [jetson-containers](https://github.com/dusty-nv/jetson-containers) offers for JetPack 4. They are made for L4T R32.7, not for our R32.3.1.
-- Reflash the TX2 with a newer JetPack 4. This erases everything on it, so the whole group decides, after a backup.
 
 ## Before you push
 
