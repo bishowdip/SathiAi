@@ -1,0 +1,504 @@
+<?xml version="1.0"?>
+<!-- SathiAI companion robot. Shapes, sizes and masses come from the 3D design.
+     x is forward, y is left, z is up. base_footprint is on the floor, between the drive wheels.
+     Sizes of the Jetson, LiDAR, motors and wheels are still guesses: measure the real parts. -->
+<robot name="companion">
+
+  <link name="base_footprint"/>
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 0.05"/>
+  </joint>
+
+  <!-- Two decks and everything fixed to them -->
+  <link name="base_link">
+    <inertial>
+      <origin xyz="-0.050405 0.00043942 0.069243"/>
+      <mass value="3.8340"/>
+      <inertia ixx="0.02546" iyy="0.04899" izz="0.05325" ixy="-0.000388" ixz="-0.000448" iyz="-0.000299"/>
+    </inertial>
+    <visual>
+      <geometry><mesh filename="package://companion_robot/meshes/base_link.dae"/></geometry>
+    </visual>
+    <collision>
+      <origin xyz="-0.04 0 0.0265"/>
+      <geometry><box size="0.35 0.22 0.009"/></geometry>
+    </collision>
+    <collision>
+      <origin xyz="-0.04 0 0.0965"/>
+      <geometry><box size="0.35 0.30 0.009"/></geometry>
+    </collision>
+    <collision>
+      <origin xyz="0.055 0 0.1645"/>
+      <geometry><box size="0.11 0.14 0.127"/></geometry>
+    </collision>
+  </link>
+
+  <!-- Drive wheels -->
+  <link name="left_wheel">
+    <inertial>
+      <origin xyz="-6.2651e-07 -0.0035778 3.2687e-06"/>
+      <mass value="0.2018"/>
+      <inertia ixx="0.0001803" iyy="0.0002971" izz="0.0001803" ixy="2.61e-09" ixz="2.37e-09" iyz="1.43e-08"/>
+    </inertial>
+    <visual>
+      <geometry><mesh filename="package://companion_robot/meshes/left_wheel.dae"/></geometry>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.05" length="0.03"/></geometry>
+    </collision>
+  </link>
+  <joint name="left_wheel_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="left_wheel"/>
+    <origin xyz="0 0.135 0"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+  <link name="right_wheel">
+    <inertial>
+      <origin xyz="-6.2651e-07 0.0035778 -3.2687e-06"/>
+      <mass value="0.2018"/>
+      <inertia ixx="0.0001803" iyy="0.0002971" izz="0.0001803" ixy="-2.61e-09" ixz="-2.37e-09" iyz="1.43e-08"/>
+    </inertial>
+    <visual>
+      <geometry><mesh filename="package://companion_robot/meshes/right_wheel.dae"/></geometry>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.05" length="0.03"/></geometry>
+    </collision>
+  </link>
+  <joint name="right_wheel_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="right_wheel"/>
+    <origin xyz="0 -0.135 0"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+
+  <!-- Rear caster: swivels, and its wheel rolls -->
+  <link name="caster_fork">
+    <inertial>
+      <origin xyz="-0.0064627 -6.9007e-08 -0.011536"/>
+      <mass value="0.0645"/>
+      <inertia ixx="1.974e-05" iyy="1.794e-05" izz="1.835e-05" ixy="9.41e-11" ixz="-5.82e-06" iyz="4.34e-11"/>
+    </inertial>
+    <visual>
+      <geometry><mesh filename="package://companion_robot/meshes/caster_fork.dae"/></geometry>
+    </visual>
+  </link>
+  <joint name="caster_swivel_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="caster_fork"/>
+    <origin xyz="-0.165 0 0.012"/>
+    <axis xyz="0 0 1"/>
+    <dynamics damping="0.002" friction="0.0"/>
+  </joint>
+  <link name="caster_wheel">
+    <inertial>
+      <origin xyz="-3.4559e-08 1.0622e-08 -7.0583e-08"/>
+      <mass value="0.0450"/>
+      <inertia ixx="8.4e-06" iyy="1.37e-05" izz="8.4e-06" ixy="2.77e-12" ixz="6.53e-11" iyz="2.07e-13"/>
+    </inertial>
+    <visual>
+      <geometry><mesh filename="package://companion_robot/meshes/caster_wheel.dae"/></geometry>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0"/>
+      <geometry><sphere radius="0.025"/></geometry>
+    </collision>
+  </link>
+  <joint name="caster_wheel_joint" type="continuous">
+    <parent link="caster_fork"/>
+    <child link="caster_wheel"/>
+    <origin xyz="-0.022 0 -0.037"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+
+  <!-- Bumper bar: slides back 5 mm -->
+  <link name="bumper">
+    <inertial>
+      <origin xyz="0.00038126 -4.0629e-08 0.0073417"/>
+      <mass value="0.0862"/>
+      <inertia ixx="0.0005576" iyy="2.249e-05" izz="0.0005484" ixy="2.64e-11" ixz="-2.08e-06" iyz="6.13e-12"/>
+    </inertial>
+    <visual>
+      <geometry><mesh filename="package://companion_robot/meshes/bumper.dae"/></geometry>
+    </visual>
+    <collision>
+      <origin xyz="0.006 0 0.009"/>
+      <geometry><box size="0.012 0.30 0.052"/></geometry>
+    </collision>
+  </link>
+  <joint name="bumper_joint" type="prismatic">
+    <parent link="base_link"/>
+    <child link="bumper"/>
+    <origin xyz="0.149 0 0.007"/>
+    <axis xyz="-1 0 0"/>
+    <limit lower="0" upper="0.005" effort="20" velocity="0.5"/>
+    <dynamics damping="20" friction="1"/>
+  </joint>
+
+  <!-- Photo camera: pan and tilt -->
+  <link name="camera_pan">
+    <inertial>
+      <origin xyz="-0.0010635 -0.00298 0.007324"/>
+      <mass value="0.0125"/>
+      <inertia ixx="1.048e-06" iyy="9.6e-07" izz="1.542e-06" ixy="-2.97e-09" ixz="-7.87e-09" iyz="-3.33e-08"/>
+    </inertial>
+    <visual>
+      <geometry><mesh filename="package://companion_robot/meshes/camera_pan.dae"/></geometry>
+    </visual>
+  </link>
+  <joint name="camera_pan_joint" type="revolute">
+    <parent link="base_link"/>
+    <child link="camera_pan"/>
+    <origin xyz="0.065 0.122 0.1315"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-1.396" upper="1.396" effort="0.15" velocity="5"/>
+    <dynamics damping="0.002"/>
+  </joint>
+  <link name="camera_tilt">
+    <inertial>
+      <origin xyz="0.0040071 -0.011243 0.031608"/>
+      <mass value="0.0485"/>
+      <inertia ixx="1.594e-05" iyy="5.556e-06" izz="1.373e-05" ixy="5.97e-10" ixz="-1.92e-07" iyz="1.49e-10"/>
+    </inertial>
+    <visual>
+      <geometry><mesh filename="package://companion_robot/meshes/camera_tilt.dae"/></geometry>
+    </visual>
+  </link>
+  <joint name="camera_tilt_joint" type="revolute">
+    <parent link="camera_pan"/>
+    <child link="camera_tilt"/>
+    <origin xyz="0.004 0.008 0.009"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.436" upper="0.436" effort="0.15" velocity="5"/>
+    <dynamics damping="0.002"/>
+  </joint>
+
+  <!-- Where the sensors sit and which way they look. Positions come from the 3D design -->
+  <link name="laser_frame"/>
+  <joint name="laser_frame_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="laser_frame"/>
+    <origin xyz="0.055 0 0.214"/>
+  </joint>
+  <link name="sonar_front"/>
+  <joint name="sonar_front_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="sonar_front"/>
+    <origin xyz="0.136 0 0.062"/>
+  </joint>
+  <link name="sonar_left"/>
+  <joint name="sonar_left_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="sonar_left"/>
+    <origin xyz="0.125 0.085 0.062" rpy="0 0 0.175"/>
+  </joint>
+  <link name="sonar_right"/>
+  <joint name="sonar_right_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="sonar_right"/>
+    <origin xyz="0.125 -0.085 0.062" rpy="0 0 -0.175"/>
+  </joint>
+  <link name="edge_front_left"/>
+  <joint name="edge_front_left_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="edge_front_left"/>
+    <origin xyz="0.1136 0.147 -0.017" rpy="0 1.5708 0"/>
+  </joint>
+  <link name="edge_front_right"/>
+  <joint name="edge_front_right_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="edge_front_right"/>
+    <origin xyz="0.1136 -0.147 -0.017" rpy="0 1.5708 0"/>
+  </joint>
+  <link name="edge_rear_left"/>
+  <joint name="edge_rear_left_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="edge_rear_left"/>
+    <origin xyz="-0.2056 0.085 -0.017" rpy="0 1.5708 0"/>
+  </joint>
+  <link name="edge_rear_right"/>
+  <joint name="edge_rear_right_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="edge_rear_right"/>
+    <origin xyz="-0.2056 -0.085 -0.017" rpy="0 1.5708 0"/>
+  </joint>
+  <link name="imu_link"/>
+  <joint name="imu_link_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="-0.139 0.09 0.0436"/>
+  </joint>
+  <link name="gps_link"/>
+  <joint name="gps_link_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="gps_link"/>
+    <origin xyz="-0.112 -0.118 0.101"/>
+  </joint>
+
+  <!-- The depth camera looks up 28 degrees, to see the face of someone 1.5 m away.
+       An "optical" frame is the same place, turned the way cameras count: x right, y down, z ahead -->
+  <link name="camera_frame"/>
+  <joint name="camera_frame_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_frame"/>
+    <origin xyz="0.109 0 0.152" rpy="0 -0.4887 0"/>
+  </joint>
+  <link name="camera_optical_frame"/>
+  <joint name="camera_optical_frame_joint" type="fixed">
+    <parent link="camera_frame"/>
+    <child link="camera_optical_frame"/>
+    <origin rpy="-1.5708 0 -1.5708"/>
+  </joint>
+
+  <!-- The photo camera turns with the two servos -->
+  <link name="photo_frame"/>
+  <joint name="photo_frame_joint" type="fixed">
+    <parent link="camera_tilt"/>
+    <child link="photo_frame"/>
+    <origin xyz="0.017 -0.0112 0.033"/>
+  </joint>
+  <link name="photo_optical_frame"/>
+  <joint name="photo_optical_frame_joint" type="fixed">
+    <parent link="photo_frame"/>
+    <child link="photo_optical_frame"/>
+    <origin rpy="-1.5708 0 -1.5708"/>
+  </joint>
+
+  <!-- Gazebo only: sensors. Topics that start with /sim exist only in the simulation -->
+  <gazebo reference="laser_frame">
+    <!-- RPLIDAR -->
+    <sensor name="laser_frame" type="gpu_lidar">
+      <topic>/scan</topic>
+      <gz_frame_id>laser_frame</gz_frame_id>
+      <update_rate>10</update_rate>
+      <lidar>
+        <scan><horizontal><samples>360</samples><min_angle>-3.1416</min_angle><max_angle>3.1416</max_angle></horizontal></scan>
+        <range><min>0.15</min><max>12.0</max></range>
+        <noise><type>gaussian</type><mean>0</mean><stddev>0.01</stddev></noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+  <gazebo reference="sonar_front">
+    <!-- Three HC-SR04: 15 rays across the 30 degree beam. The nearest one is the echo.
+         They overlap, so that nothing low in the path is between them. Real ones can measure
+         10 times a second. These do it 5 times, to be on the careful side -->
+    <sensor name="sonar_front" type="gpu_lidar">
+      <topic>/sim/sonar/front</topic>
+      <gz_frame_id>sonar_front</gz_frame_id>
+      <update_rate>5</update_rate>
+      <lidar>
+        <scan><horizontal><samples>15</samples><min_angle>-0.26</min_angle><max_angle>0.26</max_angle></horizontal></scan>
+        <range><min>0.02</min><max>2.0</max></range>
+        <noise><type>gaussian</type><mean>0</mean><stddev>0.005</stddev></noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+  <gazebo reference="sonar_left">
+    <sensor name="sonar_left" type="gpu_lidar">
+      <topic>/sim/sonar/left</topic>
+      <gz_frame_id>sonar_left</gz_frame_id>
+      <update_rate>5</update_rate>
+      <lidar>
+        <scan><horizontal><samples>15</samples><min_angle>-0.26</min_angle><max_angle>0.26</max_angle></horizontal></scan>
+        <range><min>0.02</min><max>2.0</max></range>
+        <noise><type>gaussian</type><mean>0</mean><stddev>0.005</stddev></noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+  <gazebo reference="sonar_right">
+    <sensor name="sonar_right" type="gpu_lidar">
+      <topic>/sim/sonar/right</topic>
+      <gz_frame_id>sonar_right</gz_frame_id>
+      <update_rate>5</update_rate>
+      <lidar>
+        <scan><horizontal><samples>15</samples><min_angle>-0.26</min_angle><max_angle>0.26</max_angle></horizontal></scan>
+        <range><min>0.02</min><max>2.0</max></range>
+        <noise><type>gaussian</type><mean>0</mean><stddev>0.005</stddev></noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+  <gazebo reference="edge_front_left">
+    <!-- Four edge sensors, 33 mm above the floor, looking straight down. The front ones sit
+         right in front of the wheels, so that they reach a drop before a wheel does -->
+    <sensor name="edge_front_left" type="gpu_lidar">
+      <topic>/sim/edge/front_left</topic>
+      <gz_frame_id>edge_front_left</gz_frame_id>
+      <update_rate>20</update_rate>
+      <lidar>
+        <scan><horizontal><samples>3</samples><min_angle>-0.1</min_angle><max_angle>0.1</max_angle></horizontal></scan>
+        <range><min>0.005</min><max>0.3</max></range>
+      </lidar>
+    </sensor>
+  </gazebo>
+  <gazebo reference="edge_front_right">
+    <sensor name="edge_front_right" type="gpu_lidar">
+      <topic>/sim/edge/front_right</topic>
+      <gz_frame_id>edge_front_right</gz_frame_id>
+      <update_rate>20</update_rate>
+      <lidar>
+        <scan><horizontal><samples>3</samples><min_angle>-0.1</min_angle><max_angle>0.1</max_angle></horizontal></scan>
+        <range><min>0.005</min><max>0.3</max></range>
+      </lidar>
+    </sensor>
+  </gazebo>
+  <gazebo reference="edge_rear_left">
+    <sensor name="edge_rear_left" type="gpu_lidar">
+      <topic>/sim/edge/rear_left</topic>
+      <gz_frame_id>edge_rear_left</gz_frame_id>
+      <update_rate>20</update_rate>
+      <lidar>
+        <scan><horizontal><samples>3</samples><min_angle>-0.1</min_angle><max_angle>0.1</max_angle></horizontal></scan>
+        <range><min>0.005</min><max>0.3</max></range>
+      </lidar>
+    </sensor>
+  </gazebo>
+  <gazebo reference="edge_rear_right">
+    <sensor name="edge_rear_right" type="gpu_lidar">
+      <topic>/sim/edge/rear_right</topic>
+      <gz_frame_id>edge_rear_right</gz_frame_id>
+      <update_rate>20</update_rate>
+      <lidar>
+        <scan><horizontal><samples>3</samples><min_angle>-0.1</min_angle><max_angle>0.1</max_angle></horizontal></scan>
+        <range><min>0.005</min><max>0.3</max></range>
+      </lidar>
+    </sensor>
+  </gazebo>
+  <gazebo reference="camera_frame">
+    <!-- Colour and depth, with the view of a RealSense D435: 69 degrees across, 42 up and down.
+         The noise matters: real cameras have it, and YOLO learned from real photos.
+         Gazebo squares the colour number, so 0.17 gives 0.03 (3%). The depth is in metres. -->
+    <sensor name="front_colour" type="camera">
+      <topic>/camera/image</topic>
+      <gz_frame_id>camera_optical_frame</gz_frame_id>
+      <update_rate>10</update_rate>
+      <camera>
+        <horizontal_fov>1.2</horizontal_fov>
+        <image><width>424</width><height>240</height></image>
+        <clip><near>0.1</near><far>10</far></clip>
+        <noise><type>gaussian</type><mean>0</mean><stddev>0.17</stddev></noise>
+      </camera>
+    </sensor>
+    <sensor name="front_depth" type="depth_camera">
+      <topic>/depth/image</topic>
+      <gz_frame_id>camera_optical_frame</gz_frame_id>
+      <update_rate>10</update_rate>
+      <camera>
+        <horizontal_fov>1.2</horizontal_fov>
+        <image><width>424</width><height>240</height></image>
+        <clip><near>0.1</near><far>10</far></clip>
+        <noise><type>gaussian</type><mean>0</mean><stddev>0.02</stddev></noise>
+      </camera>
+    </sensor>
+  </gazebo>
+  <gazebo reference="photo_frame">
+    <!-- The photo camera: only drawn while the robot takes a photo -->
+    <sensor name="photo" type="camera">
+      <topic>/photo_camera/image</topic>
+      <gz_frame_id>photo_optical_frame</gz_frame_id>
+      <update_rate>5</update_rate>
+      <camera>
+        <horizontal_fov>1.2</horizontal_fov>
+        <image><width>1280</width><height>720</height></image>
+        <clip><near>0.05</near><far>60</far></clip>
+        <noise><type>gaussian</type><mean>0</mean><stddev>0.1</stddev></noise>
+      </camera>
+    </sensor>
+  </gazebo>
+  <gazebo reference="imu_link">
+    <!-- Gyro and accelerometer, with the noise of a cheap module (MPU-6050 size of error) -->
+    <sensor name="imu" type="imu">
+      <topic>/imu</topic>
+      <gz_frame_id>imu_link</gz_frame_id>
+      <update_rate>20</update_rate>
+      <imu>
+        <angular_velocity>
+          <x><noise type="gaussian"><mean>0</mean><stddev>0.005</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0</mean><stddev>0.005</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0</mean><stddev>0.005</stddev></noise></z>
+        </angular_velocity>
+        <linear_acceleration>
+          <x><noise type="gaussian"><mean>0</mean><stddev>0.04</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0</mean><stddev>0.04</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0</mean><stddev>0.04</stddev></noise></z>
+        </linear_acceleration>
+      </imu>
+    </sensor>
+  </gazebo>
+  <gazebo reference="gps_link">
+    <!-- GPS: works only in the park, because a real one finds no satellites indoors. Half of its
+         places are within 2.5 m, as the Neo-6's data sheet says. Gazebo adds this noise in degrees,
+         and the noise of the height in metres -->
+    <sensor name="gps" type="navsat">
+      <topic>/gps/fix</topic>
+      <gz_frame_id>gps_link</gz_frame_id>
+      <update_rate>1</update_rate>
+      <navsat>
+        <position_sensing>
+          <horizontal><noise type="gaussian"><mean>0</mean><stddev>0.00002</stddev></noise></horizontal>
+          <vertical><noise type="gaussian"><mean>0</mean><stddev>2.0</stddev></noise></vertical>
+        </position_sensing>
+      </navsat>
+    </sensor>
+  </gazebo>
+
+  <!-- Gazebo only: the bumper's springs push it back out -->
+  <gazebo reference="bumper_joint">
+    <springStiffness>400</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+
+  <!-- Gazebo only: motors -->
+  <gazebo>
+    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+      <left_joint>left_wheel_joint</left_joint>
+      <right_joint>right_wheel_joint</right_joint>
+      <wheel_separation>0.27</wheel_separation>
+      <wheel_radius>0.05</wheel_radius>
+      <topic>/sim/motors</topic>
+      <odom_topic>/odom</odom_topic>
+      <tf_topic>/tf_odom</tf_topic>
+      <frame_id>odom</frame_id>
+      <child_frame_id>base_footprint</child_frame_id>
+      <odom_publish_frequency>30</odom_publish_frequency>
+      <!-- The motors can't do more than this. The ESP32 changes speed more gently -->
+      <max_linear_acceleration>1.5</max_linear_acceleration>
+      <min_linear_acceleration>-1.5</min_linear_acceleration>
+      <max_angular_acceleration>4.0</max_angular_acceleration>
+      <min_angular_acceleration>-4.0</min_angular_acceleration>
+    </plugin>
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <topic>/joint_states</topic>
+      <update_rate>25</update_rate>
+    </plugin>
+    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+      <joint_name>camera_pan_joint</joint_name>
+      <topic>/photo_camera/pan</topic>
+      <use_velocity_commands>true</use_velocity_commands>
+      <p_gain>4</p_gain>
+      <cmd_max>2</cmd_max>
+      <cmd_min>-2</cmd_min>
+    </plugin>
+    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+      <joint_name>camera_tilt_joint</joint_name>
+      <topic>/photo_camera/tilt</topic>
+      <use_velocity_commands>true</use_velocity_commands>
+      <p_gain>4</p_gain>
+      <cmd_max>2</cmd_max>
+      <cmd_min>-2</cmd_min>
+    </plugin>
+    <!-- The robot's true place, for the tests and the pretend camera -->
+    <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
+      <odom_frame>world</odom_frame>
+      <robot_base_frame>base_footprint</robot_base_frame>
+      <odom_topic>/sim/robot</odom_topic>
+      <odom_publish_frequency>20</odom_publish_frequency>
+      <dimensions>3</dimensions>
+    </plugin>
+  </gazebo>
+
+</robot>

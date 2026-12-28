@@ -1,0 +1,19 @@
+# The course's sandbox is a repository of its own
+/ros2-docker-sandbox/
+
+# Made by building and testing
+build/
+install/
+log/
+__pycache__/
+.pytest_cache/
+
+# Photos and journeys of the robot: this repository is public
+sathi_data/
+*.gpx
+
+# Made by editors and systems
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

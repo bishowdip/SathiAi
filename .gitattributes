@@ -1,0 +1,5 @@
+# Linux line endings on every computer, because the programs run in Linux
+* text=auto eol=lf
+*.gif binary
+*.onnx binary
+*.png binary
