@@ -9,6 +9,45 @@ The ESP32's program and the TX2's programs are written, and they work together o
 - [README.md](README.md): the ESP32, its pins, and the messages on the cable
 - [TOPICS.md](TOPICS.md): every ROS 2 topic, unit and safety rule
 
+## Who does what
+
+| | bishowdip | Arbaz |
+| --- | --- | --- |
+| Works on | The TX2: install, lidar, map, driving, order pages | The ESP32, wiring, sensors, frame and measurements |
+| Folders | `esp32-tx2/tx2/` | `esp32-tx2/esp32/`, `esp32-tx2/tests/`, `wiring-guide/`, `wiring-3d/` |
+
+**What each needs from the other, in this order:**
+
+| | bishowdip | Arbaz | Done when |
+| --- | --- | --- | --- |
+| 1 | Runs `./robot.sh install` | Loads the ESP32's program from a laptop, with all parts still off | `Yes, it runs.` appears, and the blue light answers to `go` |
+| 2 | Runs `./robot.sh esp32` | Brings that ESP32 with its USB cable | `motors: ok` appears on the TX2 |
+| 3 | Gets the lidar running | Wires the sensors and the box one at a time, and says which `HAVE_...` are now 1 | The TX2 shows each sensor |
+| 4 | Writes the sizes into `~/sathi/robot.yaml` | Measures the frame, the wheels and the lidar's place, and writes the wheel numbers into `config.h` | No guess is left in either file |
+| 5 | Watches `/odom` and `./robot.sh log` | Connects motors and encoders, with the wheels off the ground | Both wheels turn the right way, and the USB cable test stops them |
+| 6 | Draws the map and starts an order | Walks beside the robot and can cut the battery | One order without people around |
+
+Steps 1, 3 and 4 can go on at the same time. Nobody has to wait for the motors before step 5.
+
+**Agree with each other before you change one of these**, because the other one's work breaks without it:
+
+| What | Where it is | Change together |
+| --- | --- | --- |
+| Messages on the USB cable | `README.md` | `sathi_esp32.ino`, `tx2/sathi_link.py`, `tests/` |
+| ROS topics, units and safety rules | `TOPICS.md` | `tx2/link_node.py` and the simulation's programs |
+| ESP32 pins | `config.h` | `wiring-guide/`, `wiring-3d/` |
+| Speed and power limits | `config.h`, `rules.h`, `robot.yaml` | Both sides |
+| `drive_node`, `safety_node`, `place_node`, `delivery_node`, `web_node`, `common.py` | `simulation/delivery_robot/` | The simulation and the real robot both use them. Try the change in Gazebo |
+
+**Both in the branch `arbaz`, without overwriting each other:**
+
+1. Before you begin, and again before you push: `git pull --rebase`. Commit your own changes first.
+2. Stay in your own folders. For a file of the other one, write to them first.
+3. Make small commits, and push the same day: `git push origin arbaz`. If Git refuses, pull again. Never use `--force`.
+4. If Git reports a conflict, look at it together. `git rebase --abort` takes you back to before the pull.
+5. After each push, write in one line to the other: what changed, and what they must do, for example "load the ESP32 again".
+6. The TX2 and the ESP32 must have programs from the same commit. After a change of the cable messages, load both.
+
 ## The TX2 as it is now
 
 | | |
@@ -162,12 +201,7 @@ Send the group the last lines of `./robot.sh install`. Don't update anything yet
 - Try the Humble images that [jetson-containers](https://github.com/dusty-nv/jetson-containers) offers for JetPack 4. They are made for L4T R32.7, not for our R32.3.1.
 - Reflash the TX2 with a newer JetPack 4. This erases everything on it, so the whole group decides, after a backup.
 
-## Working in the branch
+## Before you push
 
-```
-git switch arbaz
-git pull
-```
-
-Change something, try it, and update [PROGRESS.md](../PROGRESS.md) in the same commit. A pin that changes in `config.h` must also change in [wiring-guide](../wiring-guide/README.md) and [wiring-3d](../wiring-3d/index.html).
+Try the change, and update your line in [PROGRESS.md](../PROGRESS.md) in the same commit.
 This repository is public: no passwords, no shop key, and no photos of people.

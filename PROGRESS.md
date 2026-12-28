@@ -50,9 +50,9 @@ Write your name in the last column when you take one.
 | `route-and-drive` | Choose the way, and drive along it | Works in the simulation. Next: 20 drives | Arbaz, in `arbaz` |
 | `people-and-crossing` | Wait for people, and cross only when it is free | Works in the simulation. Next: 20 tries | Arbaz, in `arbaz` |
 | `delivery-manager` | A whole delivery, there and back | Works in the simulation | Arbaz, in `arbaz` |
-| `base-and-power` | Base, motors, battery and red button | Needs the missing parts | |
-| `real-map` | Map a real corridor | Needs `tx2-setup` and `base-and-power` | |
-| `real-deliveries` | The tests with the real robot | Needs all of the above | |
+| `base-and-power` | Base, motors, battery and red button | Needs the missing parts | Arbaz, in `arbaz` |
+| `real-map` | Map a real corridor | Needs `tx2-setup` and `base-and-power` | bishowdip, in `arbaz` |
+| `real-deliveries` | The tests with the real robot | Needs all of the above | Both, in `arbaz` |
 | `report` | The group's report | Can start now | |
 
 ## Questions to settle first
