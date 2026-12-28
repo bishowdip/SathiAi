@@ -31,7 +31,7 @@ OLD_DOCKER=(--security-opt seccomp=unconfined)
 install() {
   local free
   free=$(df --output=avail -BG "$("${DOCKER[@]}" info --format '{{.DockerRootDir}}')" 2>/dev/null | tail -1 | tr -dc 0-9) || true
-  [ "${free:-99}" -ge 6 ] || fail "Only $free GB are free. It needs 6."
+  [ "${free:-99}" -ge 8 ] || fail "Only $free GB are free. It needs 8 while installing."
   say "1 of 4: downloading ROS 2 Humble"
   "${DOCKER[@]}" pull "$BASE"
   say "2 of 4: can this TX2 run it?"
@@ -43,7 +43,7 @@ install() {
   "${DOCKER[@]}" run --name sathi-install --network host "${OLD_DOCKER[@]}" \
     -v "$CODE/esp32-tx2/tx2:/sathi:ro" "$BASE" bash /sathi/install_inside.sh \
     || fail "The installing broke off. Check the internet, then run it again."
-  say "4 of 4: saving"
+  say "4 of 4: saving. This takes a few minutes"
   "${DOCKER[@]}" commit sathi-install "$IMAGE" >/dev/null
   "${DOCKER[@]}" rm sathi-install >/dev/null
   data

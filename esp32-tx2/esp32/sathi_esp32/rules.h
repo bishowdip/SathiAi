@@ -110,26 +110,30 @@ class Wheel {
 
   // The power for this wheel: a first guess, corrected by what the encoder says
   float power(float wanted, float guess, float maxPower) {
-    if (wanted == 0) {
-      extra_ = 0;
-      return 0;
-    }
+    // What it learned at one speed also fits a slower one, in proportion. Not the other direction
+    if (wanted * last_ <= 0) extra_ = 0;
+    else if (fabsf(wanted) < fabsf(last_)) extra_ *= wanted / last_;
+    last_ = wanted;
+    if (wanted == 0) return 0;
     float missing = wanted - speed_;
-    extra_ = limit(extra_ + 3 * missing * PERIOD, -maxPower, maxPower);
+    float more = 3 * missing;           // power per second
+    if (!turns(wanted)) more = copysignf(1, wanted);    // a heavy robot needs a push to begin
+    extra_ = limit(extra_ + more * PERIOD, -maxPower, maxPower);
     float power = guess + 0.5f * missing + extra_;
     return wanted > 0 ? limit(power, 0, maxPower) : limit(power, -maxPower, 0);
   }
 
   // True after it should have turned for this long, but didn't, or turned the wrong way
   bool stuck(float wanted, uint32_t now, uint32_t time) {
-    bool turns = wanted > 0 ? speed_ > 0.01f : speed_ < -0.01f;
-    if (fabsf(wanted) < 0.03f || turns) since_ = now;
+    if (fabsf(wanted) < 0.03f || turns(wanted)) since_ = now;
     return now - since_ >= time;
   }
 
  private:
+  bool turns(float wanted) const { return wanted > 0 ? speed_ > 0.01f : speed_ < -0.01f; }
+
   static const int STEPS = 5;           // 0.1 s
-  float old_[STEPS] = {}, speed_ = 0, extra_ = 0;
+  float old_[STEPS] = {}, speed_ = 0, extra_ = 0, last_ = 0;
   int at_ = 0, steps_ = 0;
   uint32_t since_ = 0;
 };

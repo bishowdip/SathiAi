@@ -2,8 +2,9 @@
 const $ = s => document.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let has3D = true; try { NODE.camera.position; } catch { has3D = false; }
 
+const LATER = STEPS.length - 1, BUILD = LATER - 1;   // the last page shows parts that are not decided; BUILD is the last wiring step
 /* ---------- names ---------- */
-const pinName = (p, n) => p !== 'esp' ? n : ({GND1:'GND', GND2:'GND', TX2:'TX2 (17)', RX2:'RX2 (16)', USB:'USB port'}[n] || n);
+const pinName = (p, n) => p !== 'esp' ? n : ({GND1:'GND', GND2:'GND', TX2:'TX2 (17)', RX2:'RX2 (16)', VP:'VP (36)', VN:'VN (39)', USB:'USB port'}[n] || n);
 function endName(ref, short) {
   if (ref.startsWith('bb:r')) { const [, r] = ref.split(':'), s = r[1], plus = r[2] === 'p';
     return short ? `छेउ ${s} ${plus ? '+' : '−'}` : `Breadboard छेउ ${s} को ${plus ? '+ (' + (s === '1' ? '3.3 V' : '5 V') + ')' : '− (GND)'}`; }
@@ -13,10 +14,10 @@ function endName(ref, short) {
 }
 const COLN = {or:'सुन्तला', red:'रातो', blk:'कालो', vio:'बैजनी', teal:'निलो-हरियो', grn:'हरियो', blu:'नीलो', yel:'पहेँलो', brn:'खैरो', wht:'सेतो', gry:'खरानी'};
 const colName = c => COLN[Object.keys(C).find(k => C[k] === c)] || 'कालो';
-const code = s => s.replace(/(HAVE_\w+ \d|MOTORS_\w+|BUMPER_PRESSED|EDGE_NO_FLOOR|MIN_POWER|(LEFT|RIGHT)_BACKWARDS|config\.h|ls \/dev\/ttyUSB\*|sudo [\w -]+?(python3-serial|\$USER)|python3 sathi_link\.py|bumper: \w+|NOT LOCKED|NO FLOOR|gyro: NO ANSWER|motors: \w+|pull:|sathi_esp32\.ino|sathi-esp32-tx2\.zip)/g, '<code>$1</code>');
+const code = s => s.replace(/(HAVE_\w+ \d|MOTORS_\w+|BUMPER_PRESSED|EDGE_NO_FLOOR|MIN_POWER|(LEFT|RIGHT)(_ENCODER)?_BACKWARDS|WHEEL_DIAMETER|WHEELS_APART|COUNTS_PER_TURN|config\.h|ls \/dev\/ttyUSB\*|sudo [\w -]+?(python3-serial|\$USER)|python3 sathi_link\.py|bumper: \w+|NOT LOCKED|NO FLOOR|gyro: NO ANSWER|motors: \w+|pull:|sathi_esp32\.ino|sathi-esp32-tx2\.zip)/g, '<code>$1</code>');
 const wiresOf = n => W.filter(x => x.s === n);
 const real = x => !x.test || x.id === 'usb-laptop';
-const buyNote = x => x.k[0] === 'r' && x.k !== 'rj' ? 'Resistor अझै किन्न बाँकी' : [x.a, x.b].map(r => r.split('.')[0]).filter(p => PARTS[p]?.buy).map(p => PARTS[p].nm + ' अझै किन्न बाँकी')[0];
+const buyNote = x => x.k[0] === 'r' && x.k !== 'rj' ? 'Resistor अझै किन्न बाँकी' : [x.a, x.b].map(r => r.split('.')[0]).filter(p => PARTS[p]?.buy).map(p => PARTS[p].nm + ' अझै किन्न बाँकी')[0] || (x.s === 11 ? 'Encoder अझै किन्न बाँकी' : '');
 
 /* ---------- state ---------- */
 const st = {step: 0, page: 0, part: null, wire: null, filter: null, play: 0};
@@ -25,16 +26,17 @@ const saveDone = () => { try { localStorage.setItem('robot3d-done', JSON.stringi
 /* USB, adapter and meter leads of a step are part of its test page, not of the wiring pages */
 W.forEach(x => { if (x.test && x.id !== 'usb-laptop') x.power = 1; });
 const wiring = n => wiresOf(n).filter(x => !x.power);
-function pagesOf(n) { return n === 0 || n === 11 ? 1 : wiring(n).length + 2; }
-const testPage = () => st.step > 0 && st.step < 11 && st.page === pagesOf(st.step) - 1;
-const pageWire = () => st.step > 0 && st.step < 11 && st.page > 0 && !testPage() ? wiring(st.step)[st.page - 1] : null;
+function pagesOf(n) { return n === 0 || n === LATER ? 1 : wiring(n).length + 2; }
+const testPage = () => st.step > 0 && st.step < LATER && st.page === pagesOf(st.step) - 1;
+const pageWire = () => st.step > 0 && st.step < LATER && st.page > 0 && !testPage() ? wiring(st.step)[st.page - 1] : null;
 const active = () => st.wire || (st.part ? null : pageWire());
 
 const setupOnly = x => /^(monitor|router)/.test(x.b);
 function visible(x) {
-  const n = st.step === 0 || st.step === 11 ? 10 : st.step;
+  const n = st.step === 0 || st.step === LATER ? BUILD : st.step;
   if (x === st.wire) return true;
-  if (n === 10 && st.step !== 10) return !x.till && !setupOnly(x);
+  if (setupOnly(x) && st.step !== 10) return false;
+  if (st.step === 0 || st.step === LATER) return !x.till;
   if (x.test && x.test.includes(n) && testPage()) return true;
   if (x.id === 'usb-laptop') return n === 1 && st.page > 0;
   if (x.power) return false;
@@ -42,7 +44,7 @@ function visible(x) {
   return x.s === n && (testPage() || wiring(n).indexOf(x) < st.page);
 }
 function partVisible(id) {
-  const p = PARTS[id], n = st.step === 0 ? 10 : st.step;
+  const p = PARTS[id], n = st.step === 0 ? BUILD : st.step;
   if ((id === 'monitor' || id === 'router') && st.step !== 10 && st.part !== id) return false;
   if (id === 'pack') return n === 9 && st.page === 0;
   return p.st <= n && !(p.till && n > p.till);
@@ -129,7 +131,7 @@ function buildWire(x, i) {
       pts.push(b2, b1); curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'); }
   }
   const len = curve.getLength(), seg = Math.max(10, Math.min(90, Math.round(len * 1.6))), geo = new THREE.TubeGeometry(curve, seg, rad, 8), m = M(res ? '#b9bcc2' : x.c, .45);
-  if (x.plan) { m.alphaMap = dash(); m.alphaMap.repeat.x = len / 1.8; m.alphaTest = .5; }
+  if (x.plan && !res) { m.alphaMap = dash(); m.alphaMap.repeat.x = len / 1.8; m.alphaTest = .5; }
   const tube = new THREE.Mesh(geo, m); tube.castShadow = true; g.add(tube); scene.add(g);
   const pick = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.min(seg, 24), res ? .4 : .5, 5), new THREE.MeshBasicMaterial()); pick.userData.wire = x; pick.updateMatrixWorld();
   wires.push({x, g, tube, curve, mm, endB, pick, rad, count: geo.index.count, len});
@@ -143,7 +145,7 @@ function frame(now) {
   if (a) { const o = wo(a); for (let i = 0; i <= 10; i++) pts.push(o.curve.getPoint(i / 10)); [a.a, a.b].forEach(r => { const p = end(r).p; for (const s of [-1, 1]) pts.push(V(p.x + s * 2.6, p.y, p.z + s * 2.6)); }); el = 1; az = -.06; fill = .72; }
   else if (st.part) { box(NODE[st.part].userData.box); el = .85; fill = .55; }
   else if (st.filter || st.step === 0) { pts.push(V(-35, 0, -40), V(35, 0, -40), V(-35, 0, 47), V(35, 0, 47)); fill = .97; }
-  else if (st.step === 11) { pts.push(V(-34, 0, 54), V(34, 0, 54), V(-34, 0, 74), V(34, 0, 74), V(0, 6, 60)); fill = .94; }
+  else if (st.step === LATER) { pts.push(V(-34, 0, 54), V(34, 0, 54), V(-34, 0, 74), V(34, 0, 74), V(0, 6, 60)); fill = .94; }
   else { const ids = new Set(); (testPage() ? W.filter(x => x.s === st.step || x.test?.includes(st.step)) : wiresOf(st.step)).forEach(x => [x.a, x.b].forEach(r => { if (r.startsWith('bb:')) pts.push(hole(r).p); else if (partVisible(r.split('.')[0])) ids.add(r.split('.')[0]); })); ids.forEach(id => box(NODE[id].userData.box)); fill = .9; }
   const dir = V(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)), z = dir, x = V(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x);
   const tv = Math.tan(cam.fov * Math.PI / 360) * fill, th = tv * cam.aspect; let tgt = new THREE.Box3().setFromPoints(pts).getCenter(V()), D = 0;
@@ -157,10 +159,10 @@ function frame(now) {
 function apply3D(keepCam) {
   if (!R) return; const a = active(), n = st.step;
   for (const id in PARTS) { const v = partVisible(id), g = NODE[id]; g.visible = v; if (g.userData.pad) g.userData.pad.visible = v; }
-  groups.later.visible = n === 11;
+  groups.later.visible = n === LATER;
   for (const k of ['convA', 'convB']) NODE[k].userData.tape.visible = n === 0 || n > 7 || (n === 7 && testPage());
   for (const o of wires) { const v = visible(o.x); o.g.visible = v; if (!v) continue;
-    let op = 1; if (st.filter) op = o.x.t === st.filter || (st.filter === '5v' && o.x.t === 'echo') ? 1 : .07; else if (a) op = o.x === a ? 1 : o.x.s === n && !st.wire ? .28 : .14; else if (st.part) op = touches(o.x, st.part) ? 1 : .1; else if (n && n < 10 && !testPage() && o.x.s < n) op = .4;
+    let op = 1; if (st.filter) op = o.x.t === st.filter || (st.filter === '5v' && o.x.t === 'echo') ? 1 : .07; else if (a) op = o.x === a ? 1 : o.x.s === n && !st.wire ? .28 : .14; else if (st.part) op = touches(o.x, st.part) ? 1 : .1; else if (n && n !== 10 && n !== LATER && !testPage() && o.x.s < n) op = .4;
     o.mm.forEach(m => { m.opacity = op; m.depthWrite = op > .3; }); o.g.children.forEach(c => c.castShadow = op > .3); o.tube.geometry.setDrawRange(0, Infinity); o.endB.visible = true; }
   if (halo) { scene.remove(halo); halo.geometry.dispose(); halo = null; }
   grow = null; dots.forEach(d => d.visible = false);
@@ -178,7 +180,7 @@ function makeLabels() {
   const L = (txt, cls, pos, pr, id, bg) => { const e = document.createElement(id ? 'button' : 'div'); e.className = 'lb ' + cls; e.textContent = txt; if (bg) e.style.background = bg; if (id) e.onclick = () => showPart(id); view.append(e); labels.push({e, pos, pr, w: 0}); };
   if (a) { const o = wo(a), up = p => p.clone().setY(p.y + 1.9); L(VOLT[a.t].tag, 'volt', o.curve.getPoint(.5).setY(o.curve.getPoint(.5).y + .4), 0, null, VOLT[a.t].c); L(endName(a.a, 1), 'pin', up(end(a.a).p), 1); L(endName(a.b, 1), 'pin', up(end(a.b).p), 1); }
   const ends = a ? [a.a, a.b].map(r => r.startsWith('bb:') ? 'bb' : r.split('.')[0]) : null;
-  for (const id in PARTS) { if (!partVisible(id) || (st.step === 11 && PARTS[id].st < 11)) continue; if (ends && !ends.includes(id)) continue; if (st.part && id !== st.part) continue; if (!a && !st.part && st.step === 0 && view.clientWidth < 560 && !FEW.includes(id)) continue;
+  for (const id in PARTS) { if (!partVisible(id) || (st.step === LATER && PARTS[id].st < LATER)) continue; if (ends && !ends.includes(id)) continue; if (st.part && id !== st.part) continue; if (!a && !st.part && st.step === 0 && view.clientWidth < 560 && !FEW.includes(id)) continue;
     const b = NODE[id].userData.box, p = b.getCenter(V()); p.y = b.max.y + .6; if (a) p.z = b.min.z + (id === 'bb' ? 9.5 : -.5); if (id === 'bb' && !a) p.x += 9;
     const now = PARTS[id].st === st.step || (wiresOf(st.step).some(x => touches(x, id)));
     L(PARTS[id].nm + (PARTS[id].buy === 1 ? ' · किन्न बाँकी' : ''), 'part' + (PARTS[id].buy ? ' buy' : ''), p, now ? 2 : ['esp','tx2','bb','l298','lidar'].includes(id) ? 3 : 4, id); }
@@ -230,21 +232,21 @@ function render(keepCam, keepScroll) {
     <h3>सधैं सम्झने</h3><ul><li>तार चलाउनुअघि USB र 12 V adapter दुवै निकाल्नुहोस्।</li><li>सबैको GND एकै ठाउँमा जोडिन्छ। 3.3 V, 5 V, 7.5 V र 12 V का + तार एकअर्कासँग कहिल्यै जोडिँदैनन्।</li><li>धुवाँ, जलेको गन्ध वा धेरै तातो भए तुरुन्त बिजुली निकाल्नुहोस्।</li><li>Adapter एउटै छ। यहाँ त्यो TX2 मा छ, त्यसैले converter, servo र मोटर त्यति बेला चल्दैनन्। Battery पछि तय हुन्छ।</li><li>पहेँलो धर्के घेरा भएका पार्ट अझै किन्न बाँकी छन्।</li></ul>
     <h3>पार्ट खोज्ने</h3><div class="chips">${Object.keys(PARTS).filter(partVisible).map(id => `<button data-part="${id}">${PARTS[id].nm}</button>`).join('')}</div>
     <p>जोडेको: ${cnt.filter(x => done.has(x.id)).length} / ${cnt.length}। यो चिन्ह तपाईंकै फोनमा मात्र रहन्छ।</p>`; }
-  else if (n === 11) h = `<h2>${S.t}</h2><p>${S.lead}</p>${danger(S.danger)}<ul>${li(S.before)}</ul><div class="chips">${Object.keys(PARTS).filter(id => PARTS[id].st === 11).map(id => `<button data-part="${id}">${PARTS[id].nm}</button>`).join('')}</div><h3>तपाईंसँग छ, तर अहिले नजोड्ने</h3><ul>${li(S.skip)}</ul>`;
+  else if (n === LATER) h = `<h2>${S.t}</h2><p>${S.lead}</p>${danger(S.danger)}<ul>${li(S.before)}</ul><div class="chips">${Object.keys(PARTS).filter(id => PARTS[id].st === LATER).map(id => `<button data-part="${id}">${PARTS[id].nm}</button>`).join('')}</div><h3>तपाईंसँग छ, तर अहिले नजोड्ने</h3><ul>${li(S.skip)}</ul>`;
   else if (st.page === 0) h = `<h2>चरण ${n}. ${S.t}</h2><p>${S.lead}</p>${danger(S.danger)}${S.need ? `<p class="need"><b>किन्न बाँकी:</b> ${S.need}</p>` : ''}<h3>सुरु गर्नुअघि</h3><ul>${li(S.before)}</ul><h3>यो चरणका ${wiring(n).length} जोडाइ</h3>${rows(wiring(n))}`;
   else if (testPage()) { const ck = n > 1 ? '<p><b>बिजुली लगाउनुअघि:</b> सबै तार सूचीसँग मिलाउने। कुनै खाली टुप्पो अर्को तारमा नछोएको हेर्ने।</p>' : '';
     h = `<h2>चरण ${n}. टेस्ट</h2>${ck}<ol>${li(S.test)}</ol><p class="good">ठीक छ भने: ${code(S.ok)}</p>${S.bad ? `<p><b>नमिले:</b> ${code(S.bad)}</p>` : ''}${n === 7 || n === 8 || n === 9 ? danger([n === 7 ? 'नापिसकेपछि adapter निकाल्नुहोस्, अनि मात्र अर्को चरणमा जानुहोस्।' : 'पहिले USB, अनि मात्र 12 V adapter। निकाल्दा दुवै निकाल्नुहोस्।']) : ''}`; }
   else { const x = pageWire(); h = `<h2>${x.k[0] === 'r' ? 'Resistor' : 'तार'} ${st.page} / ${wiring(n).length}</h2>${wireCard(x)}<h3>चरण ${n} का सबै जोडाइ</h3>${rows(wiring(n))}`; }
   const sc = body.scrollTop; body.innerHTML = h; body.scrollTop = keepScroll ? sc : 0;
-  const lastP = testPage() || n === 11 || n === 0, nx = n === 11 ? 'पूरा रोबोट हेर्ने' : n === 0 ? 'चरण 1' : testPage() ? (n === 10 ? 'पछिका पार्ट' : 'चरण ' + (n + 1)) : st.page === pagesOf(n) - 2 ? 'अब टेस्ट' : st.page === 0 ? 'पहिलो तार' : 'अर्को तार';
+  const lastP = testPage() || n === LATER || n === 0, nx = n === LATER ? 'पूरा रोबोट हेर्ने' : n === 0 ? 'चरण 1' : testPage() ? (n === BUILD ? 'पछिका पार्ट' : 'चरण ' + (n + 1)) : st.page === pagesOf(n) - 2 ? 'अब टेस्ट' : st.page === 0 ? 'पहिलो तार' : 'अर्को तार';
   $('#foot').innerHTML = `<button data-prev ${n === 0 ? 'disabled' : ''}>अघिल्लो</button>${lastP ? '' : `<button data-play aria-pressed="${!!st.play}">${st.play ? 'रोक्ने' : 'आफैं चलाउने'}</button>`}<button class="next" data-next>${nx}</button>`;
-  $('#nav').innerHTML = STEPS.map((s, i) => { const l = wiring(i), ok = l.length && l.every(x => done.has(x.id)); return `<button data-step="${i}" class="${ok ? 'done' : ''}" aria-current="${i === n}" aria-label="${i ? 'चरण ' + i + ', ' : ''}${s.t}">${i === 0 ? 'पूरा' : i === 11 ? 'पछि' : i === n ? i + '. ' + s.t.split(/, | र | HC/)[0] : i}</button>`; }).join('');
+  $('#nav').innerHTML = STEPS.map((s, i) => { const l = wiring(i), ok = l.length && l.every(x => done.has(x.id)); return `<button data-step="${i}" class="${ok ? 'done' : ''}" aria-current="${i === n}" aria-label="${i ? 'चरण ' + i + ', ' : ''}${s.t}">${i === 0 ? 'पूरा' : i === LATER ? 'पछि' : i === n ? i + '. ' + s.t.split(/, | र | HC/)[0] : i}</button>`; }).join('');
   const c = $('#nav [aria-current=true]'), nv = $('#nav'); nv.scrollLeft = c.offsetLeft - nv.clientWidth / 2 + c.offsetWidth / 2;
   apply3D(keepCam);
 }
 function stop() { clearInterval(st.play); st.play = 0; }
 function go(n, p = 0, hash = true) { st.step = n; st.page = p; st.part = st.wire = st.filter = null; if (hash) { try { history.replaceState(null, '', n ? '#step-' + n : '#all'); } catch {} } render(); }
-function next() { if (st.part || st.wire) { st.part = st.wire = null; } if (st.page < pagesOf(st.step) - 1) go(st.step, st.page + 1); else go(st.step === 11 ? 0 : st.step + 1); }
+function next() { if (st.part || st.wire) { st.part = st.wire = null; } if (st.page < pagesOf(st.step) - 1) go(st.step, st.page + 1); else go(st.step === LATER ? 0 : st.step + 1); }
 function prev() { if (st.page > 0) go(st.step, st.page - 1); else if (st.step) go(st.step - 1, pagesOf(st.step - 1) - 1); }
 function showPart(id) { stop(); st.part = id; st.wire = null; st.filter = null; render(); }
 function showWire(x) { stop(); st.wire = x; st.part = null; render(); }
@@ -257,7 +259,7 @@ document.addEventListener('click', e => { const b = e.target.closest('button'); 
   if (d.filter) { st.filter = st.filter === d.filter ? null : d.filter; return render(false, true); }
   if (d.step) { stop(); return go(+d.step); } if ('next' in d) { stop(); return next(); } if ('prev' in d) { stop(); return prev(); } });
 document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { stop(); next(); } else if (e.key === 'ArrowLeft') { stop(); prev(); } else if (e.key === 'Escape') back(); });
-const fromHash = () => { const m = location.hash.match(/^#step-(\d+)$/); return m && +m[1] < 12 ? +m[1] : 0; };
+const fromHash = () => { const m = location.hash.match(/^#step-(\d+)$/); return m && +m[1] <= LATER ? +m[1] : 0; };
 addEventListener('hashchange', () => { if (fromHash() !== st.step) go(fromHash(), 0, false); });
 
 if (has3D) try { init3D(); } catch (e) { console.error(e); R = null; }

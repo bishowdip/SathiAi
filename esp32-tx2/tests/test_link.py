@@ -56,7 +56,11 @@ class Board:
 
 
 class Rolling(threading.Thread):
-    """Two pretend wheels on the pretend board: motors with weight, and encoders that count."""
+    """
+    Two pretend wheels on the pretend board: heavy ones with friction, and encoders that count.
+
+    They need 0.12 of the power to begin to turn, and 0.06 to go on.
+    """
 
     def __init__(self, board, full_speed=(1.3, 1.2)):
         super().__init__(daemon=True)
@@ -68,7 +72,9 @@ class Rolling(threading.Thread):
     def run(self):
         while self.running:
             for i, (power, direction) in enumerate(((LEFT_A, LEFT_B), (RIGHT_A, RIGHT_B))):
-                wanted = self.board.outputs.get(power, 0) / 1023 * self.full_speed[i]
+                push = self.board.outputs.get(power, 0) / 1023
+                push = push - 0.06 if push > (0.06 if abs(self.speed[i]) > 0.005 else 0.12) else 0.0
+                wanted = push * self.full_speed[i]
                 wanted = -wanted if self.board.outputs.get(direction, 0) else wanted
                 self.speed[i] = self.speed[i] + 0.05 * (wanted - self.speed[i]) if self.free[i] else 0.0
                 self.metres[i] += self.speed[i] * 0.01
@@ -441,3 +447,10 @@ def test_the_real_robot_never_drives_back(robot):
     assert not moving(board) and link.status == 'ok'
     run(link, 1.5, (0.0, 0.6))      # but it may turn on the spot
     assert wheels.speed == pytest.approx([-0.18, 0.18], abs=0.03)
+
+
+def test_small_turns_to_and_fro_are_not_stuck(robot):
+    board, link, wheels = robot
+    for turning in (0.6, 0.15, -0.12, 0.12, -0.6, 0.12, -0.15):     # as when it lines up at its home
+        run(link, 0.9, (0.0, turning))
+        assert link.status == 'ok' and moving(board)

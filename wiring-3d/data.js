@@ -108,6 +108,14 @@ w(10,'lusb.USB','hub.1','usb','#26262a','cable','Hub किनेपछिको
 w(10,'esp.USB','hub.2','usb','wht','cable','Hub किनेपछिको जोडाइ। अहिले यसलाई एक्लै सिधै TX2 को USB मा लगाउने।',{plan:1,via:[[8,1.6],[16.4,3],[18.5,9]]});
 w(10,'hub.TX2','tx2.USB','usb','#26262a','cable','Hub किनेपछिको जोडाइ। TX2 मा ठूलो USB port एउटा मात्र छ।',{plan:1});
 w(10,'adapter.PLUG','tx2.12V','12v','#26262a','cable','TX2 को बिजुली। सबैभन्दा अन्तिममा लगाउने।',{id:'adapter-tx2',via:[[-25,46.8],[8,47.6],[27,46.8]]});
+/* 11: encoder किनिएको छैन, model तय छैन। त्यसैले plan, र यसको बिजुलीको तार सूचीमा छैन */
+[['encL','VP','VN',9,6,12,9,'बायाँ'],['encR','D34','D35',22,17,24,19,'दायाँ']].forEach(([p,pa,pb,ca,ra,cb,rb,side])=>{
+  [['A',pa,ca,ra,'yel'],['B',pb,cb,rb,'grn']].forEach(([n,d,c,r,col])=>{
+    w(11,p+'.'+n,'bb:e'+c,'sig',col,'jump',side+' encoder को '+n+' signal, breadboard को खाली लाइनसम्म।',{plan:1});
+    w(11,'bb:a'+c,'bb:r1p:'+r,'sig','#d9b98a','r10k','10K resistor। यो लाइनलाई 3.3 V तिर तान्छ। ESP32 भित्र यी pin का लागि resistor छैन। 5 V छेउमा कहिल्यै नजोड्ने।',{plan:1});
+    w(11,'bb:c'+c,'esp.'+d,'sig',col,'jump','पाङ्ग्रा घुमेको गन्ती ESP32 लाई दिन्छ।',{plan:1});
+  });
+});
 W.forEach(x=>x.id=x.id||x.a+'>'+x.b);
 
 /* पार्ट: nm नाम, ph फोटो, st देखिने पहिलो स्टेप, buy किन्न बाँकी, d के हो, warn सावधानी */
@@ -144,15 +152,17 @@ const PARTS = {
   hub:{nm:'Powered USB hub',st:10,buy:1,d:'एउटा USB port लाई धेरै बनाउँछ। आफ्नै बिजुली भएको चाहिन्छ।',warn:'अझै किनिएको छैन। नआउन्जेल TX2 को USB मा एक पटकमा एउटा मात्र लगाउने।'},
   monitor:{nm:'Monitor',st:10,d:'TX2 को चित्र हेर्न, setup गर्दा मात्र।'},
   router:{nm:'Router',st:10,d:'Internet, setup गर्दा मात्र।'},
-  battery:{nm:'मुख्य battery',st:11,buy:2,d:'प्रकार तय भएको छैन। Frame का मोटर कति volt का हुन् थाहा भएपछि छानिन्छ।',warn:'अहिले नकिन्ने।'},
-  mainsw:{nm:'मुख्य switch',st:11,buy:2,d:'20 A वा बढी थेग्ने चाहिन्छ। तपाईंसँग भएको कालो On/Off switch यसका लागि होइन।'},
-  fuses:{nm:'Fuse box',st:11,buy:2,d:'मोटर, 5 V लाइन र TX2 लाई छुट्टाछुट्टै fuse चाहिन्छ।'},
-  relay:{nm:'Relay',st:11,buy:2,d:'रातो button थिच्दा मोटरको बिजुली काट्छ।'},
-  estop:{nm:'रातो button',st:11,buy:2,d:'थिच्दा मोटर तुरुन्त बन्द हुने emergency button।',warn:'रोबोट भुइँमा चलाउनुअघि यो हुनैपर्छ।'},
-  conv5:{nm:'5 V 5 A converter',st:11,buy:2,d:'Hub, lidar र camera का लागि। LM2596 यति धेरैका लागि सानो छ।'},
-  driver:{nm:'Motor driver',st:11,buy:2,d:'तय भएको छैन। मोटर हेरेपछि छानिन्छ।'},
-  realmot:{nm:'असली मोटर',st:11,buy:2,d:'तय भएको छैन। पहिले 4-पाङ्ग्रे frame मा भएका मोटर जाँच्ने।'},
-  camera:{nm:'नयाँ camera',st:11,buy:2,d:'तय भएको छैन। अहिले TX2 मा भएको सानो camera छ।'}
+  encL:{nm:'Encoder बायाँ',st:11,buy:1,d:'पछाडिको बायाँ पाङ्ग्रा कति घुम्यो गन्छ। यो नभई रोबोट आफैं हिँड्न सक्दैन। Model तय भएको छैन, त्यसैले आकार नमुना मात्र हो।',warn:'यसको बिजुली र GND तार model छानेपछि मात्र तय हुन्छ। अहिले अनुमानले नजोड्ने।'},
+  encR:{nm:'Encoder दायाँ',st:11,buy:1,d:'पछाडिको दायाँ पाङ्ग्रा कति घुम्यो गन्छ। यो नभई रोबोट आफैं हिँड्न सक्दैन। Model तय भएको छैन, त्यसैले आकार नमुना मात्र हो।',warn:'यसको बिजुली र GND तार model छानेपछि मात्र तय हुन्छ। अहिले अनुमानले नजोड्ने।'},
+  battery:{nm:'मुख्य battery',st:12,buy:2,d:'प्रकार तय भएको छैन। Frame का मोटर कति volt का हुन् थाहा भएपछि छानिन्छ।',warn:'अहिले नकिन्ने।'},
+  mainsw:{nm:'मुख्य switch',st:12,buy:2,d:'20 A वा बढी थेग्ने चाहिन्छ। तपाईंसँग भएको कालो On/Off switch यसका लागि होइन।'},
+  fuses:{nm:'Fuse box',st:12,buy:2,d:'मोटर, 5 V लाइन र TX2 लाई छुट्टाछुट्टै fuse चाहिन्छ।'},
+  relay:{nm:'Relay',st:12,buy:2,d:'रातो button थिच्दा मोटरको बिजुली काट्छ।'},
+  estop:{nm:'रातो button',st:12,buy:2,d:'थिच्दा मोटर तुरुन्त बन्द हुने emergency button।',warn:'रोबोट भुइँमा चलाउनुअघि यो हुनैपर्छ।'},
+  conv5:{nm:'5 V 5 A converter',st:12,buy:2,d:'Hub, lidar र camera का लागि। LM2596 यति धेरैका लागि सानो छ।'},
+  driver:{nm:'Motor driver',st:12,buy:2,d:'तय भएको छैन। मोटर हेरेपछि छानिन्छ।'},
+  realmot:{nm:'असली मोटर',st:12,buy:2,d:'तय भएको छैन। पहिले 4-पाङ्ग्रे frame मा भएका मोटर जाँच्ने।'},
+  camera:{nm:'नयाँ camera',st:12,buy:2,d:'तय भएको छैन। अहिले TX2 मा भएको सानो camera छ।'}
 };
 
 const STEPS = [
@@ -209,6 +219,12 @@ const STEPS = [
   before:['12 V adapter र laptop को USB निकाल्ने।','Lidar माथिको पारदर्शी film निकाल्ने।'],
   test:['ESP32 लाई TX2 को USB मा लगाएर terminal मा ls /dev/ttyUSB* लेख्ने। एउटा नाम आउँछ।','पहिलो पटक: sudo apt install python3-serial, अनि sudo usermod -aG dialout $USER लेखेर TX2 restart गर्ने।','tx2 folder भित्र python3 sathi_link.py चलाउने।'],
   ok:'motors: ok आउँछ। जोडिएका सबै sensor ठीक र ढक्कन lock भएको हुनुपर्छ।'},
+ {t:'Encoder, 2 वटा', lead:'पछाडिका दुई पाङ्ग्रा कति घुमे गन्छ। Encoder अझै किनिएको छैन, त्यसैले यी signal तार पछिका लागि हुन्।',
+  danger:['Encoder को बिजुली र GND तार यहाँ छैन, किनभने model तय भएको छैन। अनुमानले नजोड्नुहोस्।','A र B मा 5 V आउने encoder लाई सिधै ESP32 मा नजोड्नुहोस्। 10K resistor 3.3 V मा मात्र जान्छ।'],
+  need:'Encoder 2 वटा र 10K resistor 4 वटा। किन्नुअघि model पक्का गर्ने।',
+  before:['USB र 12 V adapter दुवै निकाल्ने।','ESP32 मा VP भनेको pin 36 र VN भनेको pin 39 हो।','Encoder पछाडिका असली पाङ्ग्रामा बस्छन्, पहेँलो टेस्ट मोटरमा होइन।'],
+  test:['Encoder को बिजुली कसरी जोड्ने पक्का भएपछि मात्र यो टेस्ट गर्ने।','ESP32 को USB laptop मा लगाउने। config.h मा WHEEL_DIAMETER, WHEELS_APART र COUNTS_PER_TURN आफ्नो रोबोटको नाप अनुसार बदल्ने। अहिलेका अंक अनुमान हुन्।','HAVE_ENCODERS 1 बनाएर Upload गर्ने, अनि test लेख्ने।','हरेक पाङ्ग्रा हातले एक फन्को अगाडि घुमाउने।'],
+  ok:'त्यो पाङ्ग्राको अंक करिब 0.82 m, वा पाङ्ग्राको व्यास गुणा 3.14 जति बढ्छ।', bad:'अंक घटे LEFT_ENCODER_BACKWARDS वा RIGHT_ENCODER_BACKWARDS लाई true बनाउने।'},
  {t:'पछि किन्ने र तय गर्ने', lead:'यी पार्ट अझै तय भएका वा किनिएका छैनन्। त्यसैले तार देखाइएको छैन। अहिले केही नजोड्नुहोस्।',
   danger:['Fuse र रातो button नजोडी रोबोट भुइँमा नचलाउनुहोस्।'],
   before:['पहिले 4-पाङ्ग्रे frame का मोटर कति volt का हुन् पत्ता लगाउने। त्यसपछि मात्र battery, driver र fuse छानिन्छ।'],

@@ -28,7 +28,7 @@ if [ "$1" = map ]; then
   # setsid: Ctrl+C is for teach.py only
   setsid ros2 launch "$TX2/robot.launch.py" mapping:=true "${OPTIONS[@]}" >> "$LOG" 2>&1 &
   RUNNING=$!
-  trap 'kill -INT $RUNNING 2>/dev/null; wait $RUNNING 2>/dev/null || true' EXIT
+  trap 'kill $RUNNING 2>/dev/null; wait $RUNNING 2>/dev/null || true' EXIT
   python3 "$TX2/teach.py"
 else
   exec ros2 launch "$TX2/robot.launch.py" "${OPTIONS[@]}" >> "$LOG" 2>&1
