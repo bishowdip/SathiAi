@@ -19,7 +19,7 @@ Every piece of work has a branch of its own, and [PROGRESS.md](PROGRESS.md) list
 one, for example `street-world`:
 
 ```
-git switch bishowdip
+git switch main
 git pull
 git switch -c street-world
 ```
