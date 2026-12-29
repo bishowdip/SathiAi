@@ -214,7 +214,7 @@ These were single tries. To run the 40 tests on Linux: `pip install pytest pyser
 
 ## Open problems
 
-**The 5 cm fault: the cause is found and repaired, but the repair has not run in Gazebo yet.**
+**The 5 cm fault: the cause is found and repaired, and 17 orders in Gazebo went well.**
 In Gazebo, the robot was once still moving with a person 5 cm away (commit 3ac1eee), and once it gave up with "Every way is blocked".
 Both can be repeated on the [quick street](../simulation/README.md#many-tries-without-gazebo), and there the causes are:
 
@@ -237,9 +237,11 @@ The quick street with the old and the new programs. The camera misses people the
 
 **Still open:**
 
-- Drive in Gazebo with the new programs, about 20 orders. Only after that, change the table in [PROGRESS.md](../PROGRESS.md).
+- Gazebo: of the planned 20 orders, 17 set off, and all were delivered and came home. The nearest to the person was 53 cm, and 63 cm in the 3 orders without the camera's search for people. It never got stuck beside the crate. The numbers are in [PROGRESS.md](../PROGRESS.md).
+- The other 3 stopped before the drive, with "the parcel is not in the box". `trials.py` now waits up to 15 seconds for the parcel, but no test order has run with that yet. So 3 orders are still to do.
+- The man in Gazebo always walks the same way. Other ways are tried only on the quick street.
 - A man who walks close in front of the robot and stops there is still a hard case. It came under 30 cm in 16 of those 40 orders, about as often as before.
-- The robot must not drive by itself near people before this is checked in Gazebo **and** with the real robot.
+- The robot must not drive by itself near people before this is checked with the real robot too.
 
 ## What is left to do on the TX2
 
