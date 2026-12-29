@@ -72,7 +72,7 @@ This list comes from the photos of our parts. Please correct it.
 | We have | Use |
 | --- | --- |
 | Jetson TX2 with its small camera | The robot's computer. The camera looks for people |
-| RPLIDAR | Map, place, obstacles |
+| RPLIDAR C1 | Map, place, obstacles |
 | ESP32, 3 ultrasonic sensors, IR sensors, 2 crash sensors, gyro | The safety layer |
 | 2 small servos | One locks the lid. The other is a spare |
 | Buzzer, switch, 2 step-down modules, GPS | Sounds and power. The GPS only for the yard |
@@ -155,7 +155,7 @@ Rules that no agent may break:
 | `order-page` | Pages for customer, sender and operator | An order from a phone reaches the robot | No |
 | `delivery-manager` | The states of section 6 | A whole delivery runs by itself, there and back | No |
 | `esp32-program` | The real ESP32's program | The wheels stop within 0.5 s, 10 of 10 times, when the cable is pulled | Yes |
-| `tx2-setup` | A newer Docker, then ROS 2 Humble in a container | The LiDAR's picture shows in RViz, and our small tests pass | Yes |
+| `tx2-setup` | ROS 2 Humble in a container on the TX2 | The LiDAR's picture shows in a browser, and our small tests pass | Yes |
 | `base-and-power` | Base, motors, battery, red button | The red button stops it 20 of 20 times | Yes |
 | `real-map` | Map a real corridor | The walls on the map agree with a tape measure within 5 cm | Yes |
 | `real-deliveries` | The tests of section 8 with the real robot | The table is filled, failures too | Yes |
@@ -165,11 +165,12 @@ Five pieces can start at the same time, one for each of us: `street-world`, `par
 `esp32-program` and `tx2-setup`.
 
 **The TX2 doesn't need to be erased for this.** It has JetPack 4.3 and Ubuntu 18.04. The programs for map,
-place and LiDAR exist ready-made for its processor, for ROS 2 Humble on Ubuntu 22.04 [12]. That system
-runs in a container, and needs Docker 20.10.10 or newer [13]. The TX2 has 18.09, and Ubuntu offers it
-20.10.21. The TurtleBot 4, a robot for teaching, makes its maps and drives by itself with a Raspberry Pi 4 and
-an RPLIDAR A1 [7]. Only a fast YOLO on the TX2's graphics chip may need JetPack 4.6. We haven't tried any of
-this on the TX2 yet.
+place and LiDAR exist ready-made for its processor, for ROS 2 Humble on Ubuntu 22.04 [12], and that system
+runs in a container. Docker made this easier in 20.10.10 [13], but it also runs with the TX2's old 18.09.7. We
+tried it on 28 December 2026: the LiDAR and the camera work, and with all programs running the TX2 is about 70 %
+busy. YOLO looks at 3 pictures a second there, on the normal processor. That is enough at 0.3 m/s. A faster one
+on the graphics chip may need JetPack 4.6. The TurtleBot 4, a robot for teaching, makes its maps and drives by
+itself with a Raspberry Pi 4 and an RPLIDAR A1 [7].
 
 ## 8. Tests
 
@@ -213,7 +214,7 @@ people walk, and 6 km/h on crossings, as reported in [11]. So we stay on private
 - [ ] What is the deadline?
 - [ ] On which floor may it drive?
 - [ ] Can we get the battery, the motors and the red button?
-- [ ] Which RPLIDAR is it? Read the label underneath. A C1 may need a newer driver, built by hand [14]
+- [x] Which RPLIDAR is it? A C1. It works with its maker's newer driver, because the ready-made one is older [14]
 
 ## 11. Sources
 

@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Camera test</title>
+<style>body{margin:0;font:16px/1.45 system-ui,sans-serif;color:#22282f;background:#f4f5f7}main{max-width:760px;margin:0 auto;padding:18px}
+h1{font-size:22px;margin:4px 0}p{margin:6px 0 10px}.soft{color:#66707b;font-size:14px}#text{min-height:3em}img{width:100%;aspect-ratio:16/9;display:block;border:1px solid #dde1e6;border-radius:10px;background:#dde1e6}</style>
+<main><h1>Camera test</h1><p id="text" role="status">Waiting for the robot</p>
+<img id="p" alt="What the camera sees now">
+<p class="soft">Step in front of the camera: an orange box must appear around you, and go away when you leave. The picture is live. Nothing is saved.</p>
+<p class="soft"><b>Is it upside down?</b> Write <code>camera_upside_down: true</code> into <code>~/sathi/robot.yaml</code>, and start again.</p>
+<p class="soft"><b>Are the metres wrong?</b> They come from the lidar. It must look the same way as the camera: see <code>./robot.sh lidar</code>.</p></main>
+<script>
+const p=document.getElementById('p'),t=document.getElementById('text');let n=0;
+function next(){p.src='picture?'+n++}
+p.onload=()=>setTimeout(next,100);p.onerror=()=>setTimeout(next,1000);next();
+setInterval(async()=>{try{const a=await fetch('text');t.textContent=a.ok?await a.text():'This link is old. The terminal shows the new one.'}catch{t.textContent='No connection to the robot'}},500);
+</script></html>

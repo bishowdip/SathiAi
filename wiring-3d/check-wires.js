@@ -23,7 +23,10 @@ arr('EDGE_PINS').forEach((p,i)=>same(e(p),['irFL','irFR','irRL','irRR'][i]+'.OUT
 same(e(num('GYRO_SDA').split(',')[0]),'gyro.SDA');same(e(22),'gyro.SCL');ok(/GYRO_SCL = 22/.test(cfg),'scl');
 same(e(num('LOCK_PIN')),'servo.सुन्तला');same(e(num('LID_PIN')),'lid.NO');same('lid.COM','esp.GND1');
 [['LEFT_A','IN1'],['LEFT_B','IN2'],['RIGHT_A','IN3'],['RIGHT_B','IN4'],['MOTOR_ENABLE','ENA'],['MOTOR_ENABLE','ENB']].forEach(([a,b])=>same(e(num(a)),'l298.'+b));
-{const r=res.find(x=>x[2]=='r10k');ok(f(r[0])==f(e(32))&&f(r[1])==f('esp.GND1'),'10K')}
+{const r=res.find(x=>x[2]=='r10k'&&f(x[0])==f(e(32)));ok(f(r[0])==f(e(32))&&f(r[1])==f('esp.GND1'),'10K')}
+[['LEFT_ENCODER_A','encL.A'],['LEFT_ENCODER_B','encL.B'],['RIGHT_ENCODER_A','encR.A'],['RIGHT_ENCODER_B','encR.B']].forEach(([a,b])=>{const n=+num(a),D='esp.'+({36:'VP',39:'VN'}[n]||'D'+n);same(D,b);
+ const r=res.filter(x=>x[2]=='r10k'&&x.slice(0,2).some(q=>f(q)==f(D)));ok(r.length==1&&r[0].slice(0,2).some(q=>f(q)==f('esp.3V3')),a+' 10K to 3V3')});
+ok(W.filter(x=>x.s==11).every(x=>x.plan),'encoder wires are plan');ok(!W.some(x=>/^enc[LR]\.(?![AB]$)/.test(x.a+'')),'no encoder power wire');
 ['crash1','crash2','irFL','irFR','irRL','irRR','gyro'].forEach(p=>{same(p+'.VCC','esp.3V3');same(p+'.GND','esp.GND1')});
 ['sonarL.Gnd','sonarF.Gnd','sonarR.Gnd','convA.OUT−','convB.OUT−','l298.GND','servo.खैरो'].forEach(p=>same(p,'esp.GND1'));
 same('convA.OUT+','servo.रातो');same('convB.OUT+','l298.12V');
@@ -34,7 +37,7 @@ const plus=['esp.3V3','esp.VIN','convA.OUT+','convB.OUT+','jack.+','esp.GND1'];p
 const all=[...ESP_LEFT,...ESP_RIGHT].filter((x,i,a)=>x!='GND').map(x=>'esp.'+x);all.forEach((a,i)=>all.slice(i+1).forEach(b=>diff(a,b)));
 all.filter(x=>!/3V3|VIN/.test(x)).forEach(a=>['esp.3V3','esp.VIN','esp.GND1','convA.OUT+','convB.OUT+','jack.+'].forEach(b=>diff(a,b)));
 // one wire per hole, screws may take two
-const cnt={};W.forEach(w=>[w.a,w.b].forEach(x=>cnt[x]=(cnt[x]||0)+1));for(const k in cnt)if(cnt[k]>1)console.log('shared',k,cnt[k]);
+const cnt={};{const h={};W.forEach(w=>[w.a,w.b].forEach(x=>{if(x.startsWith('bb:')){h[x]=(h[x]||0)+1;ok(h[x]==1,'hole twice '+x)}}))}W.forEach(w=>[w.a,w.b].forEach(x=>cnt[x]=(cnt[x]||0)+1));for(const k in cnt)if(cnt[k]>1)console.log('shared',k,cnt[k]);
 W.forEach(w=>{ok(VOLT[w.t],'volt '+w.t);[w.a,w.b].forEach(x=>{if(!x.startsWith('bb:'))ok(PARTS[x.split('.')[0]],x)})});
 // guide text cross-check
 ['Echo बायाँ \\| resistor हुँदै D23','Echo अगाडि \\| resistor हुँदै D19','Echo दायाँ \\| resistor हुँदै D18','अगाडि बायाँ \\| D4','अगाडि दायाँ \\| D13','पछाडि बायाँ \\| D14','पछाडि दायाँ \\| D5','IN1 \\| D27','IN2 \\| D33','IN3 \\| D25','IN4 \\| D26','SCL \\| D22','SDA \\| D21','सुन्तला \\| D15','NO \\| D12','12V \\| Converter B'].forEach(r=>ok(new RegExp(r).test(g),'guide text '+r));

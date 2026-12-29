@@ -1,15 +1,24 @@
 # ESP32 program and TX2 link
 
 The ESP32 reads the sensors and drives the motors. The Jetson TX2 tells it how fast to go, over a USB cable.
-The ESP32 has the last word: it stops the motors by itself when the TX2 goes silent or a crash sensor is pressed.
+The ESP32 has the last word: it stops the motors by itself when the TX2 goes silent, a crash sensor is pressed or a wheel is stuck.
 
-**Nothing here has run on your real parts yet.** See "What is tested" below.
+**The ESP32's program has not run on the real board yet.** It and its link pass 40 tests on a pretend board.
+The TX2's programs run on the real TX2, with the real lidar and camera: [what is tested there](TX2-HANDOFF.md#what-is-tested).
+With a pretend robot in a pretend corridor, the TX2's programs drew the map and delivered an order. See "What is tested" below.
+
+**Taking over the work on the TX2?** Read [TX2-HANDOFF.md](TX2-HANDOFF.md): the files, the settings, what is tested and what is left to do.
+
+**On the TX2, begin with [SURU.md](SURU.md)** (in Nepali): install, connect the ESP32, draw the map, drive orders.
 
 | File | What it is |
 | --- | --- |
 | `esp32/sathi_esp32/` | The ESP32's program. You change only `config.h` |
 | `tx2/sathi_link.py` | The TX2's side of the cable, with a test screen. Needs no ROS |
 | `tx2/link_node.py` | The same for ROS 2 |
+| `tx2/robot.sh` | One command for the real robot: install, draw the map, drive orders, stop |
+| `tx2/config/robot.yaml` | The real robot's sizes. Measure them |
+| `tx2/robot.launch.py`, `teach.py`, `find_ports.py`, `inside.sh`, `install_inside.sh`, `fastdds.xml` | Used by `robot.sh`. It also uses the programs in `simulation/delivery_robot` |
 | `TOPICS.md` | All ROS 2 topics, units and safety rules. The simulation uses them too |
 | `tests/` | Tests on a pretend board |
 
@@ -74,19 +83,36 @@ Change wires only while the USB cable is out. Then change that part's `0` to `1`
 
 ## Step 4. Motors, later
 
-The motors and driver for the real robot are not chosen yet. The program can use two kinds. Set `MOTORS` in `config.h`:
+The driver for the real robot is probably a Cytron MDDS30, but that isn't final. The program can use two kinds. Set `MOTORS` in `config.h`:
 
 | Driver | Setting | Left motor | Right motor | Enable |
 | --- | --- | --- | --- | --- |
 | None | `MOTORS_NONE` | | | |
 | L298N (tests) or BTS7960 | `MOTORS_TWO_PWM` | 27 and 33 | 25 and 26 | 32 to ENA and ENB, jumpers off |
-| Cytron MDD10A | `MOTORS_PWM_DIR` | PWM 27, DIR 33 | PWM 25, DIR 26 | none |
+| Cytron MDDS30 or MDD10A | `MOTORS_PWM_DIR` | PWM 27, DIR 33 | PWM 25, DIR 26 | none |
 
 - Keep the wheels off the ground for the first tests. Press a crash sensor and pull the USB cable: the wheels must stop.
 - Switch on the crash sensors and infrared sensors before it drives on the floor, and the box before it carries a parcel. A sensor that is still `0` protects nothing.
 - If a wheel only hums, raise `MIN_POWER` in small steps: 0.10, 0.20, up to 0.40. The word `go` asks for a slow speed, which is only 0.20 power at first.
 - If it still hums at 0.40, stop and switch the motor power off. Check the wires and the battery.
-- Leave `MAX_POWER` at 0.5. It is the upper limit, to protect small motors. It doesn't help a wheel that hums.
+- `MAX_POWER` is the upper limit: 0.30 with a Cytron driver, because the real frame is heavy, and otherwise 0.50. It doesn't help a wheel that hums.
+- The robot never drives backwards, because it has no crash sensor at its back. `MAY_DRIVE_BACK` in `config.h` changes that.
+- **MDDS30 only:** set its switches 1 to 6 to **on, off, on, on, off, on** (PWM and DIR, each motor for itself). Its AN1 gets the left PWM (27), AN2 the right PWM (25), IN1 the left DIR (33), IN2 the right DIR (26). Join its GND with the ESP32's GND. It has no protection against swapped battery wires. Check all this with its manual before you switch it on.
+
+## Step 5. Encoders
+
+They count how far the back wheels have rolled. Without them, the robot can't drive by itself.
+
+| Encoder | A | B |
+| --- | --- | --- |
+| Left wheel | 36 (printed VP) | 39 (printed VN) |
+| Right wheel | 34 | 35 |
+
+- Each of these four wires needs its own 10K resistor to **3V3**. The ESP32 has none inside for these pins. Never 5 V.
+- Measure and change in `config.h`: `WHEEL_DIAMETER`, `WHEELS_APART` and `COUNTS_PER_TURN` (the pulses in one turn of the wheel, times 4). The present numbers are guesses from photos.
+- Change `HAVE_ENCODERS` to `1`, upload, and type `test`. Turn each wheel by hand, one turn ahead. Its number must grow by about 0.82 m, or by 3.14 times your diameter.
+- If it falls instead, change `LEFT_ENCODER_BACKWARDS` or `RIGHT_ENCODER_BACKWARDS` to `true`.
+- From then on, the ESP32 keeps both wheels at the right speed. It stops both when one gets power but doesn't turn for half a second.
 - Brushless hoverboard motors need a new part in `motors.h`.
 
 ## What is tested
@@ -95,13 +121,18 @@ The motors and driver for the real robot are not chosen yet. The program can use
 | --- | --- |
 | It compiles for DOIT ESP32 DEVKIT V1 with esp32 version 3.3.13, for all three motor settings | Every wire, sensor and motor |
 | The compiled program without parts starts in Espressif's ESP32 emulator and talks to `sathi_link.py` | Whether "pressed" and "no floor" are the right way round |
-| 33 tests on a pretend board: driving, silence, bumper, edges, ultrasonic, lid and lock, damaged messages | How long the real wheels take to stop |
+| 40 tests on a pretend board: driving, silence, bumper, edges, ultrasonic, lid and lock, damaged messages, encoders, stuck wheel, 0.3 m/s for each wheel | How long the real wheels take to stop. All sizes and powers |
 | `sathi_link.py` runs on Python 3.6, which JetPack 4 has | The USB cable on your TX2 |
 | `link_node.py` carries the topics in ROS 2 Humble on a normal computer | ROS 2 Humble on your TX2 |
+| Docker 18.09.7, the version on the TX2, downloads the ROS 2 Humble image | Whether that image runs on the TX2 |
+| `robot.sh` installs everything and starts, maps and stops, on a normal computer. The packages also exist for the TX2's processor | How long the install takes on the TX2, and whether it is fast enough |
+| A pretend robot with friction and slipping wheels, in a corridor 2.45 m wide: the map, then orders to two doors and back home | Your corridor, floor, doors and Wi-Fi |
+| There it stopped for a closed way, a stuck wheel, an open lid, the crash sensor, a silent lidar and a killed program | The same with the real weight |
+| The lidar's driver compiles | The lidar itself |
 
-Still missing: counting wheel turns (`/odom`), battery volts, red button and buzzer.
+Still missing: battery volts, red button and buzzer.
 The lock has no feedback wire, and a lid switch that is stuck at "closed" can't be noticed.
-Without wheel counting, the robot doesn't know its real speed. "The wheels stand still" only means "the motors are off".
+While `HAVE_ENCODERS` is `0`, the ESP32 doesn't know the real speed, and can't notice a stuck wheel.
 
 ## Not decided yet
 
@@ -111,23 +142,31 @@ The first prototype uses the servo as its lock, because you already have it.
 | --- | --- |
 | Motors and driver for the real robot | A setting in `config.h`, or a new part in `motors.h` for brushless motors |
 | A 12 V electric lock instead of the servo | Such a lock may get power for at most 5 seconds. So: a short timed pulse, and an input that feels if the lock is shut. **Don't connect it to this program as it is.** Pin 15 also suits it badly, because it can be high while the ESP32 starts |
-| Encoders, to count wheel turns | Four inputs. Pins 34, 35, 36 and 39 are free for them, and they can only read. 5 V encoders need a level shifter. Then the ESP32 can send `/odom` |
 
-## ROS 2
+## ROS 2 on the TX2
 
-Stop the test screen first, because only one program can use the cable. In the ROS 2 container, install `python3-serial`, then:
+`robot.sh` does all of it, and [SURU.md](SURU.md) explains it step by step. What it does:
 
-```
-python3 link_node.py --ros-args -p port:=/dev/ttyUSB0
-```
+- ROS 2 Humble needs Ubuntu 22.04, but the TX2 has 18.04. So it runs in a Docker container. The TX2's own system stays as it is: no new Docker, no reflash.
+- Docker 18.09.7 blocks some newer system calls the wrong way, and then programs of Ubuntu 22.04 can't start threads. `robot.sh` switches this filter off with `seccomp=unconfined`. So the container is less shut off from the TX2 than usual.
+- `docker build` can't switch it off. So `robot.sh install` runs a container and saves it with `docker commit`.
+- The programs talk only inside the TX2. Nobody in the Wi-Fi can send `/cmd_vel`.
+- The order page is open to everyone in the Wi-Fi, and the shop's page needs its key. Both use HTTP without encryption, so use only your own Wi-Fi.
+- The robot's sizes, the map and the shop's key are in `~/sathi` on the TX2.
 
-Start the container with `--device=/dev/ttyUSB0`. The lidar has a `ttyUSB` name too, and the two can swap.
-`ls -l /dev/serial/by-id` shows which one is which.
+| Program | On the real robot |
+| --- | --- |
+| `link_node.py`, `sllidar_node` | Instead of Gazebo: sensors, `/odom`, motors, lidar |
+| `slam_toolbox`, `teach.py` | Only while you draw the map |
+| `map_server`, `amcl`, `place_node`, `drive_node`, `safety_node`, `delivery_node`, `web_node` | The same as in the simulation |
+| `camera_node.py` | Instead of `people_node`: the same, with the TX2's own camera |
+
+To run only the link: `python3 link_node.py --ros-args -p port:=/dev/ttyUSB0`
 
 ## Messages on the cable
 
 One line for each message, at 115200 baud. Behind the star is a checksum: the XOR of all letters before it.
-This is the format from the group's old guide. `L` and `H` are new, and `-1` means "not wired" in `E`, `T`, `P` and `L`.
+This is the format from the group's old guide. `L` and `H` are new, `O` has metres instead of counts, and `-1` means "not wired" in `E`, `T`, `P` and `L`.
 
 | Example | From | Meaning |
 | --- | --- | --- |
@@ -139,4 +178,5 @@ This is the format from the group's old guide. `L` and `H` are new, and `-1` mea
 | `G,0.12,-0.05,9.79,0.000,0.010,0.020` | ESP32 | Pull in m/s², turning in rad/s |
 | `P,-1,ok` | ESP32 | Battery volts, and why the motors are held |
 | `L,0` | ESP32 | The box. 0: lid closed and lock shut. 1: not surely shut |
+| `O,1.2034,1.1987,0.600` | ESP32 | Metres rolled since the start: left, right. Then the metres between the wheels |
 | `H,1,1` | ESP32 | "I have just started": version, and the chip's reset reason |

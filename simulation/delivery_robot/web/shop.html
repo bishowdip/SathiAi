@@ -7,7 +7,7 @@
 <canvas id="map" width="1200" height="800" aria-label="Map with the robot"></canvas>
 <p class="soft">Orange: robot and its way. Blue dots: what the lidar sees. Red: a person.</p>
 <div class="card"><h2 style="margin-top:0">Orders</h2><table id="orders"></table></div>
-<div class="card"><h2 style="margin-top:0">Test the robot</h2><div class="row"><button data-street="person">Person walks across</button><button data-street="barrier_on">Block the street</button><button data-street="barrier_off">Free the street</button></div></div>
+<div class="card" id="test"><h2 style="margin-top:0">Test the robot</h2><div class="row"><button data-street="person">Person walks across</button><button data-street="barrier_on">Block the street</button><button data-street="barrier_off">Free the street</button></div></div>
 <p class="soft" id="parts"></p></main>
 <script>
 const $=id=>document.getElementById(id),c=$('map'),g=c.getContext('2d');let doors={},pic=null;
@@ -23,9 +23,10 @@ for(const [n,d] of Object.entries(doors)){g.fillStyle=`rgb(${d.colour})`;g.begin
 if(s.route.length){g.strokeStyle='#e8820c';g.lineWidth=5;g.setLineDash([12,9]);g.beginPath();s.route.forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1])));g.stroke();g.setLineDash([])}
 g.fillStyle='#2a6fc9';for(const p of s.scan)g.fillRect(X(p[0])-2.5,Y(p[1])-2.5,5,5);
 g.fillStyle='#c02a22';for(const p of s.people){g.beginPath();g.arc(X(p[0]),Y(p[1]),14,0,7);g.fill()}
-if(s.place){g.save();g.translate(X(s.place[0]),Y(s.place[1]));g.rotate(-s.place[2]);g.fillStyle='#e8820c';g.strokeStyle='#22282f';g.lineWidth=3;g.fillRect(-.09*k,-.15*k,.43*k,.3*k);g.strokeRect(-.09*k,-.15*k,.43*k,.3*k);g.fillStyle='#22282f';g.beginPath();g.moveTo(.32*k,0);g.lineTo(.2*k,-.08*k);g.lineTo(.2*k,.08*k);g.fill();g.restore()}}
+if(s.place){g.save();g.translate(X(s.place[0]),Y(s.place[1]));g.rotate(-s.place[2]);g.fillStyle='#e8820c';g.strokeStyle='#22282f';g.lineWidth=3;const [back,front,half]=s.body;g.fillRect(back*k,-half*k,(front-back)*k,2*half*k);g.strokeRect(back*k,-half*k,(front-back)*k,2*half*k);g.fillStyle='#22282f';g.beginPath();g.moveTo((front-.02)*k,0);g.lineTo((front-.14)*k,-.08*k);g.lineTo((front-.14)*k,.08*k);g.fill();g.restore()}}
 async function look(){let s;try{s=await(await fetch('/api/state')).json()}catch{$('state').textContent='No connection to the robot';return}
 $('state').textContent=NAMES[s.state]||'Starting';$('note').textContent=(s.state==='HOLDING'?s.drive+'. ':'')+(s.note||'');$('go').hidden=!(s.state==='LOADING'&&!s.closing);
+$('test').hidden=s.real;document.querySelector('[data-do=back]').hidden=s.real;
 $('orders').replaceChildren(...(s.orders||[]).slice(-6).reverse().map(o=>{const r=document.createElement('tr');for(const t of [o.number,o.name,doors[o.door]?.name||o.door,o.number===s.order?'now':o.result]){const d=document.createElement('td');d.textContent=t;r.append(d)}return r}));
 $('parts').textContent=`Box: ${s.unlocked?'open':'locked'}. Lidar fits the map: ${Math.round(100*(s.fit||0))}%. Safety: ${s.safety}. ESP32: ${s.board}.`;draw(s)}
 look();setInterval(look,500);

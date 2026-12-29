@@ -65,9 +65,18 @@ class Trials(Node):
 
     def parcel_in_box(self):
         """Say where the parcel really is, not what the programs believe."""
+        if self.parcel is None:         # Gazebo has not said anything about it yet
+            return False
         x, y = to_robot(self.robot, np.array([self.parcel[:2]]))[0]
         return abs(x - ROBOT['box_x']) < ROBOT['box_length'] / 2 and abs(y) < ROBOT['box_width'] / 2 \
             and self.parcel[2] > ROBOT['deck_z']
+
+    def parcel_moves(self, into_box):
+        """Wait until the hands have put the parcel in, or taken it out. Return False if they don't."""
+        end = self.time + 15        # the first time can take a while on a slow computer
+        while self.parcel_in_box() != into_box and self.time < end:
+            time.sleep(0.1)
+        return self.parcel_in_box() == into_box
 
     def lid_up(self):
         end = self.time + 15
@@ -106,9 +115,9 @@ class Trials(Node):
         order = call('/api/order', {'door': door, 'name': 'Test'})
         self.until('LOADING')
         self.lid_up()
-        time.sleep(3)
-        if not self.parcel_in_box():
+        if not self.parcel_moves(into_box=True):
             raise RuntimeError('the parcel is not in the box')
+        time.sleep(1)
         call('/api/shop', {'do': 'go'})
         self.until('DRIVING')
         row['while_driving'] = 'OPENED' if call('/api/unlock', {'token': order['token']})['ok'] else 'refused'
@@ -127,8 +136,8 @@ class Trials(Node):
         self.until('OPEN')
         self.lid_up()
         row['lid_at_door'] = round(math.degrees(self.lid))
-        time.sleep(3)
-        row['parcel'] = 'still in box' if self.parcel_in_box() else 'taken out'
+        row['parcel'] = 'taken out' if self.parcel_moves(into_box=False) else 'still in box'
+        time.sleep(1)
         call('/api/close', {'token': order['token']})
         self.until('RETURNING', 'HOLDING')
         row['second_unlock'] = 'OPENED' if call('/api/unlock', {'token': order['token']})['ok'] else 'refused'

@@ -1,6 +1,6 @@
 // A pretend ESP32, so that the real program can run on a Linux computer.
 // Its serial port is a pseudo terminal. The first line printed is its name.
-// Pins are set from the standard input: "pin 17 0", "sonar 1 0.30", "i2c 1"
+// Pins are set from the standard input: "pin 17 0", "sonar 1 0.30", "i2c 1", "enc 4000 3990"
 #pragma once
 #include <fcntl.h>
 #include <initializer_list>
@@ -17,6 +17,7 @@
 
 #define ESP_ARDUINO_VERSION_MAJOR 3
 #define ARDUINO_ISR_ATTR
+#define PI 3.14159265358979
 #define DEG_TO_RAD 0.017453292519943295
 enum { LOW, HIGH };
 enum { INPUT, OUTPUT, INPUT_PULLUP, INPUT_PULLDOWN };

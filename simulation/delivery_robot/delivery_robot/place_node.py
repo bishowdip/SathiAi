@@ -41,10 +41,10 @@ class WallMap:
         return out
 
 
-def find_place(buffer, time=None):
-    """Return (x, y, direction) of the robot on the map, or None."""
+def find_place(buffer, time=None, start='map'):
+    """Return (x, y, direction) of the robot on the map, or None. start='odom': from where it was switched on."""
     try:
-        t = buffer.lookup_transform('map', 'base_footprint', time or Time()).transform
+        t = buffer.lookup_transform(start, 'base_footprint', time or Time()).transform
     except TransformException:
         return None
     return t.translation.x, t.translation.y, heading(t.rotation)

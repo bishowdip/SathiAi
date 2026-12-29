@@ -183,6 +183,12 @@ const smd = (g, y, list) => list.forEach(([x, z]) => add(g, box(.5, .16, .3), '#
 { const g = part('pack', -20, -12); add(g, box(6.6, 1.2, 6.4), '#17181a', 0, .6, 0);
   for (let i = 0; i < 4; i++) { const z = -2.3 + i * 1.53, f = i % 2 ? 1 : -1; add(g, cyl(.72, 5.2), '#1f4fc0', 0, 1.35, z, 0, 0, Math.PI / 2); add(g, cyl(.73, 1.2), '#d3372a', f * 1.4, 1.35, z, 0, 0, Math.PI / 2); add(g, cyl(.25, .4), METAL, f * 2.8, 1.35, z, 0, 0, Math.PI / 2); } }
 
+/* encoders: not bought, no model chosen. Only a stand-in shape; no power pins on purpose */
+[['encL', -28, 7, 1], ['encR', 28, 7, -1]].forEach(([id, x, z, s]) => { const g = part(id, x, z);
+  add(g, box(5, 1.6, 5), '#3a4050', 0, .8, 0); add(g, cyl(1.9, .8), ['#aeb4bd', .4, .5], 0, 2, 0); add(g, cyl(.45, 1.4), METAL, 0, 3, 0);
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; add(g, box(.5, .05, .16), '#17181a', Math.cos(a) * 1.4, 2.42, Math.sin(a) * 1.4, 0, -a); }
+  ['A','B'].forEach((n, i) => { const dz = -1 + i * 2; add(g, box(.9, .14, .14), GOLD, s * 2.9, 1, dz); pin(g, id, n, s * 3, 1, dz, [s, .15, 0]); plate(g, .9, .8, '#fff', '#111', [n], s * 2, 1.64, dz); }); });
+
 /* ---------- Jetson ---------- */
 { const g = part('tx2', 14.2, 32), W2 = 17, y = .9;
   add(g, box(W2 + 1, .5, W2 + 1), '#0d0e10', 0, .25, 0);
